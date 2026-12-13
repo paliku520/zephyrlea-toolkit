@@ -89,6 +89,16 @@ const registry = [
     python: 'python/tools/text_stats.py',
     lifecycle: 'idle',
   },
+  {
+    id: 'bpm-analyzer',
+    kind: 'tool',
+    name: 'BPM 测试',
+    icon: 'music',
+    description: '音频速度检测：解码与节拍计算全在 Python 侧，算法借自 realtime-bpm-analyzer',
+    html: 'tools/bpm-analyzer/index.html',
+    python: 'python/tools/bpm_analyzer.py',
+    lifecycle: 'idle',
+  },
 ];
 
 /** 按 id 取条目（不存在返回 undefined）。 */

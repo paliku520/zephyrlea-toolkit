@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:;"
+    />
+    <title>BPM 测试</title>
+    <link rel="stylesheet" href="../../src/renderer/tool-base.css" />
+    <link rel="stylesheet" href="../../src/renderer/ui-select.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <h1>BPM 测试</h1>
+    <p class="lead">
+      音频解码与节拍检测全部在 Python 侧完成，本页只负责渲染读数。
+      一个音频文件进来，出速度（BPM）、置信度与半速/倍速候选。
+    </p>
+
+    <div class="banner" id="capability" hidden>
+      <strong>依赖未就绪</strong>
+      <span id="capability-text"></span>
+    </div>
+
+    <div class="card">
+      <h2>音频</h2>
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="file" accept=".wav,.flac,.ogg,.oga,.opus,.mp3,.aiff,.aif,.m4a,audio/*" hidden />
+        <button class="primary" id="pick" type="button">选择音频文件</button>
+        <span class="dropzone-hint">也可以把文件直接拖到这块区域</span>
+      </div>
+      <p class="picked" id="picked">尚未选择文件</p>
+
+      <div class="options">
+        <div class="field">
+          <label for="engine-host">检测引擎</label>
+          <div class="ui-select" id="engine-host"></div>
+        </div>
+        <div class="field">
+          <label for="tempo-min">节拍范围（BPM）</label>
+          <div class="range-field">
+            <input type="number" id="tempo-min" min="20" max="400" step="1" value="90" />
+            <span>–</span>
+            <input type="number" id="tempo-max" min="20" max="400" step="1" value="180" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="limit-host">最多分析</label>
+          <div class="ui-select" id="limit-host"></div>
+        </div>
+      </div>
+
+      <div class="row actions">
+        <button class="primary" id="analyse" type="button" disabled>分析</button>
+        <span class="meta" id="stamp"></span>
+      </div>
+    </div>
+
+    <div class="card" id="result-card" hidden>
+      <h2>读数</h2>
+      <div class="hero">
+        <div class="hero-bpm">
+          <strong id="bpm">—</strong>
+          <span>BPM</span>
+        </div>
+        <div class="hero-side">
+          <div class="conf-row">
+            <span>置信度</span>
+            <strong id="conf">—</strong>
+          </div>
+          <div class="meter" id="conf-meter" hidden><i id="conf-bar"></i></div>
+          <p class="meta" id="conf-hint"></p>
+        </div>
+      </div>
+
+      <div id="candidates-wrap" hidden>
+        <h3 class="sub-heading">候选读数（半速 / 倍速容易读错的曲子会同时出现在这里）</h3>
+        <div class="chips" id="candidates"></div>
+      </div>
+
+      <h3 class="sub-heading">文件与参数</h3>
+      <dl class="kv" id="summary"></dl>
+    </div>
+
+    <div class="card" id="notice-card" hidden>
+      <h2>没有读数</h2>
+      <p class="notice" id="notice"></p>
+      <dl class="kv" id="notice-summary"></dl>
+    </div>
+
+    <p class="credit">
+      借物表：节拍检测算法借自
+      <a href="https://github.com/dlepaux/realtime-bpm-analyzer" target="_blank" rel="noreferrer"
+        >dlepaux/realtime-bpm-analyzer</a
+      >
+      （Apache-2.0）的官方 Python 移植版（PyPI <code>realtime-bpm-analyzer</code>）；
+      本工具只做文件解码、单声道混音与展示，不修改算法。
+    </p>
+
+    <script src="../../src/renderer/ui-select.js"></script>
+    <script src="../../src/renderer/tool-bridge.js"></script>
+    <script src="tool.js"></script>
+  </body>
+</html>

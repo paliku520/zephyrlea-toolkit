@@ -36,6 +36,8 @@
 
    `lifecycle` 决定后端进程什么时候退出：`idle`（默认，空闲超时释放）、`persistent`（常驻，如设置服务）、`once`（每次调用结束就退，适合无状态的批处理）。`idle` 的具体时长统一由设置页的「空闲释放」控制，不用在注册表里写死。三种模式的细节见[进程模型](./architecture.md#进程模型)。
 
+   后端要用第三方包时，写进 `python/requirements.txt` 并在注释里说明给哪个工具用；缺包的工具应抛 `RpcError` 给出补齐命令，而不是让整个应用起不来（参考 `python/tools/bpm_analyzer.py` 的 `bpm.capabilities`）。
+
    `icon` 填 `src/renderer/icons.js` 里的图标名（如 `sparkles`、`monitor`、`file-text`），**不要用 emoji**。需要新图标时在 `ICONS` 里加一条，描边用 `currentColor`，会自动跟随深色/浅色主题与选中态：
 
    ```js

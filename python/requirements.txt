@@ -1,3 +1,16 @@
-# 当前所有工具仅使用 Python 标准库（推荐 3.13 / 3.14），无需任何第三方依赖。
-# 如需更精确的内存信息，可取消下面这行注释后重新创建虚拟环境：
+# 工具的后端依赖（推荐 Python 3.13 / 3.14，装进项目 .venv）
+#
+# 多数工具只吃标准库；下面这组是「BPM 测试」用的：
+#   realtime-bpm-analyzer  节拍检测算法，dlepaux/realtime-bpm-analyzer 的官方 Python 移植版
+#                          （Apache-2.0，见根目录 README 的「借物表」）
+#   numpy                  该包的硬依赖，采样以 ndarray 传入
+#   soundfile              解码音频（自带 libsndfile），把 WAV / FLAC / OGG / MP3 读成浮点采样
+#
+# 安装：pip install -r python/requirements.txt
+# 缺这组依赖时只有 BPM 测试不可用（工具页会提示补齐命令），其它工具照常启动。
+realtime-bpm-analyzer>=6.3.0
+numpy>=2.0
+soundfile>=0.13
+
+# 可选：更精确的内存信息（系统信息工具用，取消注释后重装即可）
 # psutil>=6.0

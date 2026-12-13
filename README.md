@@ -25,9 +25,12 @@ start.bat safe --self-test       :: 透传额外参数给 electron
 ```bash
 npm install                     # 安装 Electron 31
 py -3.14 -m venv .venv          # 用 Python 3.14 建虚拟环境（也可用 3.13）
+pip install -r python/requirements.txt   # 装后端依赖（BPM 测试需要，其余工具只用标准库）
 npm run selftest                # 纯 Node 侧验证 stdio 协议（不开窗口）
 npm start                       # 启动应用
 ```
+
+> 没装 `python/requirements.txt` 里的依赖也能启动，只有「BPM 测试」会在页面上提示补齐命令。
 
 | 命令 | 作用 |
 | --- | --- |
@@ -65,6 +68,7 @@ zephyrlea-toolkit/
 │   ├── __version__.py         # ★ 版本号唯一来源（改版本只改这里）
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座
 │   ├── logger.py              # ★ 可复用日志初始化（文件 + 控制台）
+│   ├── requirements.txt       # 后端依赖（BPM 测试需要：realtime-bpm-analyzer / numpy / soundfile）
 │   ├── system/settings_service.py   # 系统服务：setting.json 读写 + 运行时探测
 │   └── tools/                 # 每个工具一个后端脚本
 ├── tools/                     # 每个工具一个页面目录
@@ -83,6 +87,18 @@ zephyrlea-toolkit/
 | [docs/configuration.md](docs/configuration.md) | 界面（主页 / 设置 / 调试控制台）、`setting.json` 字段与持久化、日志 |
 | [docs/development.md](docs/development.md) | 新增一个工具、页面可用的外壳能力、版本号与换行符约定 |
 | [docs/faq.md](docs/faq.md) | 启动失败、进程数量、配置不生效等排查 |
+
+## 借物表
+
+工具的算法与素材若来自外部项目，统一记在这里。工具页面本身也会注明来源，方便单独分享某一页时不丢出处。
+
+| 工具 | 借用的东西 | 用途 | 许可 |
+| --- | --- | --- | --- |
+| BPM 测试（`bpm-analyzer`） | [dlepaux/realtime-bpm-analyzer](https://github.com/dlepaux/realtime-bpm-analyzer) 的官方 Python 移植版（PyPI `realtime-bpm-analyzer`，源码同仓库） | 音频节拍（BPM）检测：本工具只负责解码、单声道混音与展示，检测算法与置信度、候选读数均由该库给出 | Apache-2.0 |
+
+> 依赖 `realtime-bpm-analyzer` / `numpy` / `soundfile`，安装命令见 `python/requirements.txt`。
+> 该库的 JS 版原生面向浏览器（Web Audio / 麦克风），本项目用的是随仓库发布的 Python 移植版，
+> 两者共用同一套 conformance vectors，同一段采样给出同一读数。
 
 ## 许可
 
