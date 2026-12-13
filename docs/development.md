@@ -1,0 +1,96 @@
+# 开发指南
+
+[← 返回 README](../README.md)
+
+日常改代码会碰到的三件事：加一个工具、页面能调哪些外壳能力、以及版本号与换行符这两条仓库约定。
+
+## 新增一个工具
+
+1. 在 `tools/<新工具>/` 下写 `index.html` + `tool.js`，引入公共样式与桥接：
+
+   ```html
+   <link rel="stylesheet" href="../../src/renderer/tool-base.css" />
+   <script src="../../src/renderer/tool-bridge.js"></script>
+   ```
+
+   页面里用 `await window.ToolBridge.call('方法名', { ... })` 取数据。
+
+2. 在 `python/tools/<新工具>.py` 下实现后端（版本自动取 `__version__.py`，不要硬编码）：
+
+   ```python
+   import pathlib, sys
+   sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+   from rpc import Server
+
+   server = Server("my-tool")
+
+   @server.method("my.compute")
+   def compute(params: dict) -> dict:
+       return {"result": sum(params.get("values", []))}
+
+   if __name__ == "__main__":
+       raise SystemExit(server.serve_forever())
+   ```
+
+3. 在 `src/main/registry.js` 追加一条 `kind: 'tool'` 的记录（id / name / icon / description / html / python），菜单、主页卡片与进程路由自动生效，无需改任何前端代码。
+
+   `icon` 填 `src/renderer/icons.js` 里的图标名（如 `sparkles`、`monitor`、`file-text`），**不要用 emoji**。需要新图标时在 `ICONS` 里加一条，描边用 `currentColor`，会自动跟随深色/浅色主题与选中态：
+
+   ```js
+   // src/renderer/icons.js
+   ICONS['my-icon'] = [['path', { d: 'M4 12h16' }], ['circle', { cx: '12', cy: '12', r: '3' }]];
+   ```
+
+## 页面可用的外壳能力
+
+页面除了 `ToolBridge.call()` 走 Python，还可以用 `ToolBridge.shell()` 调这些只读 / 导航能力（白名单之外一律拒绝）：
+
+| 方法 | 作用 |
+| --- | --- |
+| `app.tools` / `app.pages` | 取工具与内置页面列表 |
+| `app.runtime` | Electron / Python / 应用版本等运行时信息 |
+| `app.status` | 当前各后端进程状态 |
+| `app.open` | 切到指定页面或工具（`{ id }`） |
+| `app.settings.get` / `.set` / `.reset` | 设置读写（最终仍落到系统服务进程） |
+| `app.restartAll` | 重启全部后端进程 |
+| `app.setDebug` / `app.openDebug` | 切换调试模式 / 打开调试控制台 |
+
+## 版本号
+
+唯一来源是 **`python/__version__.py`**：
+
+```python
+__version__ = "0.1.0"   # 语义化版本 MAJOR.MINOR.PATCH，可带 -rc.1 / +build 后缀
+```
+
+改这一行即可，以下位置全部跟着变：窗口标题与启动日志、侧边栏品牌区、主页副标题、设置里的「应用版本」、调试控制台标题栏、Python 后端 `initialize` 握手版本、`runtime.info` 的 `app.version`。
+
+主进程用 `src/main/version.js` 直接读取该文件并做语义化校验，**不会为此启动 Python**；格式不合法时回退 `0.0.0` 并记一条 WARN，不影响启动。
+
+`package.json` 的 `version` 只被打包工具读取，日常无需关心；打包前执行一次 `npm run version:sync` 即可。
+
+## 换行符
+
+Windows 本地开发，采用 **工作区 CRLF / 仓库 LF** 的组合：
+
+| 位置 | 换行 | 谁负责 |
+| --- | --- | --- |
+| 工作区文件（编辑器里看到的） | CRLF | `.editorconfig`（`end_of_line = crlf`）约束编辑器；`npm run eol:fix` 兜底 |
+| git 仓库内存储 | LF | `.gitattributes` 的 `* text=auto` + `core.autocrlf=true` 自动转换 |
+
+本地所有文件都是 Windows 原生的 CRLF，而 `git add` 时 git 静默转成 LF 存储——不会出现 `CRLF will be replaced by LF` 告警，以后进 CI / Docker / WSL 也不会因为 CRLF 报错。
+
+换新机器 clone 后确认一次：
+
+```bash
+git config core.autocrlf true   # 仓库已带 .gitattributes，这步保证转换方向正确
+npm run eol:check               # 检查工作区是否为 CRLF
+npm run eol:fix                 # 有偏离时一条命令修好
+```
+
+> Node 的 `fs.writeFileSync` 原样写入，Python 的 `write_text` 在 Windows 默认给 CRLF，两者行为不一致。批量生成文件后跑一次 `npm run eol:check`，偏离再用 `eol:fix`。
+
+## 相关文档
+
+- 协议与进程模型：[架构与协议](./architecture.md#协议约定)
+- 页面日志怎么写：[配置、界面与日志](./configuration.md#日志)

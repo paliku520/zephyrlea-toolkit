@@ -1,0 +1,110 @@
+# 配置、界面与日志
+
+[← 返回 README](../README.md)
+
+侧边栏顶部是**主页**（默认启动页），底部是**设置**，两者都是 iframe 页面，和工具页走同一套桥接；区别是它们不从属于某个工具，能力来自外壳白名单。
+
+## 主页
+
+- 工具卡片全部由注册表生成，点卡片即切到该工具；
+- 卡片底部的后端状态（未启动 / 运行中 / 启动失败）**仅在调试模式开启时显示**，随进程状态实时刷新；
+- 页面本身不展示版本号、路径、pid 等调试信息，这些统一放到调试控制台。
+
+## 设置
+
+「外观」常驻，其余三组收在 **高级设置** 折叠卡片里（默认收起，点标题展开）。
+
+| 分组 | 内容 |
+| --- | --- |
+| 外观 | 主题（深色 / 浅色 / 跟随系统）、界面缩放 80%–150%（`webContents.setZoomFactor`，整个窗口生效） |
+| 运行时（高级） | Python 版本 / 来源 / 路径、数据目录、配置文件、运行中后端数；「重新探测」与「重启全部后端」 |
+| 启动行为（高级） | 记住窗口尺寸、单实例运行（改完需重启生效）、启动时恢复上次页面 |
+| 调试（高级） | 调试模式：开启后可用调试控制台，并显示工具运行状态；**仅本次运行有效，不写配置文件** |
+
+## 调试控制台
+
+主窗口只用来干活，调试信息全部集中在独立的调试控制台窗口（`src/renderer/debug.html`）。
+
+- **打开方式**：设置 → 高级设置 → 调试 → 开启「调试模式」，再点「打开调试控制台」；开启期间随时 `Ctrl+Shift+D` 开关。
+- **不持久化**：重开应用自动恢复关闭，需要重新开启；`--dev` 启动时默认视为开启（仍可手动关闭）。
+- **实时日志**：主进程（`main` / `ipc` / `bridge:*`）与 Python（`py:*`）合流成一条时间线，支持级别过滤（ALL / DEBUG / INFO / WARN / ERROR）、关键字搜索、暂停（缓冲新日志）与清屏。
+- **进程管理**：每个后端一条，显示状态与 pid，可单独重启；顶部还有「重启全部后端」。
+- **路径**：日志文件、日志目录、配置文件、数据目录，支持打开 / 在文件夹中定位 / 复制。
+- **页面操作**：直接跳到某个内置页面或工具（主窗口随之切换），以及「重载当前页」。
+
+控制台只是实时看，日志照常写入 `logs/app-*.log`；关掉窗口不影响主窗口运行。
+
+## 配置（setting.json）
+
+位置 `<项目根>/data/setting.json`（`data/` 已 gitignore，首次写入时自动创建）。
+
+```json
+{
+  "version": 1,
+  "appearance": { "theme": "dark", "scale": 1.0 },
+  "startup": {
+    "rememberWindow": true,
+    "singleInstance": true,
+    "restoreLastPage": false,
+    "lastPage": "home",
+    "window": { "width": 1180, "height": 780, "x": null, "y": null }
+  }
+}
+```
+
+> **调试模式不在这个文件里**。它只存在内存中，每次启动都从「关闭」开始——避免随手打开的调试状态被带到下一次运行。
+
+持久化由**系统服务进程**（`python/system/settings_service.py`，注册表里 `kind='service'`，不出现在侧边栏）负责：
+
+- **写入时机**：只有**修改设置**时才写盘。切页面、拖窗口只记在内存，退出时若有变化才合并补写一次（无变化则完全不写）。
+- **原子写**：`setting.json.tmp` → `fsync` → `os.replace`，写一半断电不会留下损坏文件。
+- **深合并 + 裁剪**：读取时与默认值合并，旧配置缺字段自动补全；同时按默认值结构裁掉未知键。
+- **字段白名单**：未知键丢弃、非法值（如 `theme: "blue"`）直接报错，不会把配置写成任意结构。
+- **损坏回退**：JSON 非法时记 WARNING、回退默认值，设置页提示读取异常，不会卡在启动阶段。
+
+## 日志
+
+**一次启动 = 一个文件**：`logs/app-YYYYMMDD-HHMMSS.log`。文件名由主进程启动瞬间决定，通过 `ZEPHYR_LOG_FILE` 下发给每个 Python 进程，因此主进程与所有工具写同一份文件（同一秒内重复启动会自动加 `-1` 序号）。
+
+每行格式统一为 `[时:分:秒][来源][等级] 消息`（日期由文件名承担）：
+
+```
+[11:14:00][main][INFO] 启动 ZephyrLea Toolkit v0.1.0 · Electron 31.7.7 · Node 20.18.0 · win32/x64
+[11:14:01][bridge:hello-world][INFO] 启动 Python 进程: ...\.venv\Scripts\python.exe ...\hello_world.py
+[11:14:01][py:hello-world][INFO] hello-world v0.1.0 就绪 pid=20396 python=3.14.7
+[11:14:02][bridge:hello-world][WARN] 进程退出 code=null signal=SIGTERM
+```
+
+| 来源 | 含义 |
+| --- | --- |
+| `main` | Electron 主进程（启动、退出、自检、截图） |
+| `bridge:<id>` | 主进程侧的工具进程管理：拉起、握手、退出、超时 |
+| `py:<id>` | Python 工具进程 |
+| `py:rpc` | RPC 基座的兜底日志 |
+| `ipc` | IPC 通道异常 |
+
+约定：
+
+- 默认**同时写文件与控制台**。控制台走 stderr，绝不污染 stdout 的协议流；在真终端里级别带颜色，被 Electron 接管时自动关闭颜色以免日志里出现转义码。
+- 多行内容（如 traceback）续行自动缩进对齐；日志目录自动创建。
+- `ZEPHYR_LOG_LEVEL=DEBUG|INFO|WARNING|ERROR` 调级别，`NO_COLOR=1` 关颜色，`ZEPHYR_LOG_DIR` 换目录。
+
+工具里直接用 `Server` 自带的 logger（`__init__` 已初始化）；非 `Server` 场景用 `setup_logger`：
+
+```python
+@server.method("my.run")
+def run(params: dict) -> dict:
+    server.log.info("开始处理，输入长度=%d", len(str(params)))
+    return {"ok": True}
+
+# 独立脚本：
+from logger import setup_logger
+log = setup_logger("py:my-script")   # 没有 ZEPHYR_LOG_FILE 时自建时间戳文件
+log.exception("处理失败")            # 自动附带 traceback
+```
+
+## 相关文档
+
+- 调用链与进程模型：[架构与协议](./architecture.md)
+- 新增工具时的页面与后端写法：[开发指南](./development.md)
+- 配置改不动、日志看不懂：[常见问题](./faq.md)
