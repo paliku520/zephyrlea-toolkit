@@ -15,6 +15,10 @@
  *   html        页面路径，相对项目根目录（page / tool 必填）
  *   python      后端脚本，相对项目根目录（tool / service 必填）
  *   slot        page 的位置：'primary' 侧边栏顶部 | 'footer' 侧边栏底部
+ *   lifecycle   后端进程的生命周期：
+ *                 'idle'       空闲超时后自动释放，下次调用静默重启（默认）
+ *                 'persistent' 一直常驻，不参与空闲释放（设置服务、以后的长连接监听）
+ *                 'once'       每次调用结束立即释放，适合纯批处理、无会话状态的脚本
  */
 
 const path = require('node:path');
@@ -51,6 +55,7 @@ const registry = [
     icon: 'cpu',
     description: '设置持久化与运行时探测',
     python: 'python/system/settings_service.py',
+    lifecycle: 'persistent',
   },
 
   // ---------------- 工具 ----------------
@@ -62,6 +67,7 @@ const registry = [
     description: '最小闭环示例：前端 postMessage → 主进程 → Python 子进程',
     html: 'tools/hello-world/index.html',
     python: 'python/tools/hello_world.py',
+    lifecycle: 'idle',
   },
   {
     id: 'system-info',
@@ -71,6 +77,7 @@ const registry = [
     description: '由 Python 采集运行环境，前端只负责展示',
     html: 'tools/system-info/index.html',
     python: 'python/tools/system_info.py',
+    lifecycle: 'idle',
   },
   {
     id: 'text-stats',
@@ -80,6 +87,7 @@ const registry = [
     description: '字符 / 词数 / 阅读时长等统计全部在 Python 侧完成',
     html: 'tools/text-stats/index.html',
     python: 'python/tools/text_stats.py',
+    lifecycle: 'idle',
   },
 ];
 

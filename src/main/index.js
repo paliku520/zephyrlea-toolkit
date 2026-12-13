@@ -36,7 +36,7 @@ let mainWindow = null;
 
 const boot = bootOptions();
 const interpreter = resolvePython();
-const manager = new ToolManager({ interpreter });
+const manager = new ToolManager({ interpreter, idleTimeoutMs: boot.idleReleaseMinutes * 60_000 });
 
 let settings = null;
 
@@ -252,8 +252,10 @@ function bootstrap() {
         if (screenshotClick) {
           // 开发便利：截图前依次点击若干元素（逗号分隔，可穿透 iframe）
           // 必须等目标 frame 的 readyState=complete，否则页面脚本尚未绑定事件，点击无效
-          const selectorScript = (selector) => `new Promise((resolve) => {
-            let left = 60;
+          // mainFrame 里通常没有页面元素（元素在 iframe 里），只给它 1 秒；
+          // 目标 frame 可能有异步渲染，给足 6 秒。
+          const selectorScript = (selector, tries) => `new Promise((resolve) => {
+            let left = ${tries};
             const attempt = () => {
               const el = document.readyState === 'complete' ? document.querySelector(${selector}) : null;
               if (el) { el.click(); resolve(true); return; }
@@ -264,15 +266,15 @@ function bootstrap() {
           })`;
 
           const tryClick = async (selector) => {
-            const script = selectorScript(JSON.stringify(selector));
-            let hit = await win.webContents.executeJavaScript(script).catch(() => false);
-            if (hit) return true;
+            const json = JSON.stringify(selector);
+            const mainHit = await win.webContents.executeJavaScript(selectorScript(json, 10)).catch(() => false);
+            if (mainHit) return true;
 
             const subFrames = win.webContents.mainFrame.framesInSubtree.filter(
               (frame) => frame !== win.webContents.mainFrame,
             );
             for (const frame of subFrames) {
-              const ok = await frame.executeJavaScript(script).catch(() => false);
+              const ok = await frame.executeJavaScript(selectorScript(json, 60)).catch(() => false);
               if (ok) return true;
             }
             return false;

@@ -40,6 +40,9 @@ DATA_DIR = PROJECT_ROOT / "data"
 SETTINGS_PATH = DATA_DIR / "setting.json"
 
 THEMES = ("dark", "light", "system")
+
+# 后端进程空闲释放的档位（分钟）：0 = 每次调用结束立即释放
+IDLE_RELEASE_CHOICES = (0, 1, 5, 15, 30)
 SCALE_MIN, SCALE_MAX = 0.8, 1.5
 WIDTH_MIN, WIDTH_MAX = 900, 3840
 HEIGHT_MIN, HEIGHT_MAX = 600, 2160
@@ -56,6 +59,9 @@ DEFAULTS: dict = {
         "restoreLastPage": False,
         "lastPage": "home",
         "window": {"width": 1180, "height": 780, "x": None, "y": None},
+    },
+    "runtime": {
+        "idleReleaseMinutes": 5,
     },
 }
 
@@ -147,6 +153,21 @@ def sanitize_patch(patch: dict) -> dict:
                     geom[axis] = value
             block["window"] = geom
         clean["startup"] = block
+
+    runtime = patch.get("runtime")
+    if runtime is not None:
+        if not isinstance(runtime, dict):
+            raise RpcError("runtime 必须是对象", -32602)
+        block = {}
+        if "idleReleaseMinutes" in runtime:
+            minutes = runtime["idleReleaseMinutes"]
+            if isinstance(minutes, bool) or not isinstance(minutes, int):
+                raise RpcError("runtime.idleReleaseMinutes 必须是整数", -32602)
+            if minutes not in IDLE_RELEASE_CHOICES:
+                allowed = "/".join(str(item) for item in IDLE_RELEASE_CHOICES)
+                raise RpcError(f"runtime.idleReleaseMinutes 只能是 {allowed}", -32602)
+            block["idleReleaseMinutes"] = minutes
+        clean["runtime"] = block
 
     return clean
 

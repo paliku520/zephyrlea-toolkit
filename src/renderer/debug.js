@@ -140,6 +140,27 @@ function renderProcesses() {
     name.className = 'name';
     name.textContent = proc.toolId;
 
+    // 生命周期提示：常驻 / 用后即退 / 空闲多久释放（静态说明，不倒计时）
+    const tag = document.createElement('span');
+    tag.className = 'tag' + (proc.lifecycle === 'persistent' ? ' pinned' : '');
+    if (proc.lifecycle === 'persistent') {
+      tag.textContent = '常驻';
+    } else if (proc.lifecycle === 'once') {
+      tag.textContent = '用后即退';
+    } else if (proc.idleTimeoutMs === 0) {
+      tag.textContent = '用后即退';
+      tag.title = '设置里的空闲释放为「立即退出」，每次调用结束就关闭进程';
+    } else if (proc.idleTimeoutMs > 0) {
+      tag.textContent = `空闲 ${Math.round(proc.idleTimeoutMs / 60_000)} 分钟释放`;
+      if (typeof proc.releaseInMs === 'number') {
+        tag.title = `当前已空闲 ${Math.round((proc.idleMs || 0) / 1000)}s，约 ${Math.ceil(proc.releaseInMs / 1000)}s 后释放`;
+      }
+    } else if (proc.lifecycle === 'idle') {
+      tag.textContent = '空闲释放已关闭';
+    } else {
+      tag.remove(); // lifecycle 未知（status 推送的新条目），等下次刷新补齐
+    }
+
     const pid = document.createElement('span');
     pid.className = 'pid';
     pid.textContent = proc.pid ? `#${proc.pid}` : '—';
@@ -159,7 +180,9 @@ function renderProcesses() {
       }
     });
 
-    row.append(dot, name, pid, button);
+    row.append(dot, name);
+    if (tag.textContent) row.append(tag);
+    row.append(pid, button);
     els.procs.appendChild(row);
   }
 }

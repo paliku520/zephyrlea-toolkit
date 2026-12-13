@@ -19,6 +19,7 @@ const els = {
   restoreLastPage: document.getElementById('restoreLastPage'),
   runtimeKv: document.getElementById('runtime-kv'),
   runtimeFoot: document.getElementById('runtime-foot'),
+  idleRelease: document.getElementById('idle-release'),
   debugEnabled: document.getElementById('debugEnabled'),
   debugFoot: document.getElementById('debug-foot'),
   btnDebug: document.getElementById('btn-debug'),
@@ -54,6 +55,7 @@ function render(data) {
   els.rememberWindow.checked = data.startup?.rememberWindow !== false;
   els.singleInstance.checked = data.startup?.singleInstance !== false;
   els.restoreLastPage.checked = Boolean(data.startup?.restoreLastPage);
+  if (data.runtime) els.idleRelease.value = String(data.runtime.idleReleaseMinutes ?? 5);
   if (data.debug) els.debugEnabled.checked = data.debug.enabled === true;
   renderDebugFoot(els.debugEnabled.checked);
 }
@@ -122,6 +124,15 @@ els.scale.addEventListener('input', () => {
 els.scale.addEventListener('change', () => {
   const scale = Number(els.scale.value) / 100;
   save({ appearance: { scale } }).catch(() => {});
+});
+
+/* ---------------- 运行时 ---------------- */
+
+els.idleRelease.addEventListener('change', () => {
+  const idleReleaseMinutes = Number(els.idleRelease.value);
+  save({ runtime: { idleReleaseMinutes } }).catch(() => {
+    if (settings) render(settings); // 保存失败就回滚到上一次成功的值
+  });
 });
 
 /* ---------------- 启动行为 ---------------- */

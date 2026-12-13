@@ -326,3 +326,48 @@ button.primary.danger {
   background: rgba(248, 81, 73, 0.12);
   color: var(--err);
 }
+
+/* ---------------- 运行时：空闲释放下拉 ---------------- */
+
+.select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.select-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+select.select {
+  flex: none;
+  min-width: 132px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.14s ease;
+}
+
+select.select:hover {
+  border-color: var(--accent);
+}
+
+select.select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+[data-theme="light"] select.select {
+  background: #ffffff;
+}

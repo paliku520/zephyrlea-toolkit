@@ -294,6 +294,23 @@ button.active {
   color: var(--text-faint);
 }
 
+.proc .tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--text-faint);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.proc .tag.pinned {
+  border-color: rgba(74, 158, 255, 0.3);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .proc button {
   padding: 2px 7px;
   font-size: 11px;

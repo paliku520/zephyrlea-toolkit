@@ -34,6 +34,8 @@
 
 3. 在 `src/main/registry.js` 追加一条 `kind: 'tool'` 的记录（id / name / icon / description / html / python），菜单、主页卡片与进程路由自动生效，无需改任何前端代码。
 
+   `lifecycle` 决定后端进程什么时候退出：`idle`（默认，空闲超时释放）、`persistent`（常驻，如设置服务）、`once`（每次调用结束就退，适合无状态的批处理）。`idle` 的具体时长统一由设置页的「空闲释放」控制，不用在注册表里写死。三种模式的细节见[进程模型](./architecture.md#进程模型)。
+
    `icon` 填 `src/renderer/icons.js` 里的图标名（如 `sparkles`、`monitor`、`file-text`），**不要用 emoji**。需要新图标时在 `ICONS` 里加一条，描边用 `currentColor`，会自动跟随深色/浅色主题与选中态：
 
    ```js
