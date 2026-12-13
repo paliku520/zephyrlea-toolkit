@@ -69,6 +69,16 @@ contextBridge.exposeInMainWorld('toolkit', {
     reset: () => unwrap('toolkit:settings-reset'),
   },
 
+  /**
+   * 文件对话框（原生，模态到主窗口）。
+   * 只返回路径；路径校验与写入走系统服务的 file.inspect / file.write，
+   * 页面通过外壳白名单 files.* 一步拿到结论。
+   */
+  files: {
+    open: (options) => unwrap('toolkit:files-open', options || {}),
+    save: (options) => unwrap('toolkit:files-save', options || {}),
+  },
+
   /** 调试控制台（独立子窗口） */
   debug: {
     open: () => unwrap('toolkit:debug-open'),

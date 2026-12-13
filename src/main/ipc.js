@@ -8,7 +8,7 @@
  * "Error invoking remote method ..." 噪声。
  */
 
-const { ipcMain, BrowserWindow, clipboard, shell } = require('electron');
+const { ipcMain, BrowserWindow, clipboard, shell, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { publicToolList, publicPageList, routeTable, getEntry, PROJECT_ROOT } = require('./registry');
@@ -57,6 +57,64 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
       version: APP_VERSION,
     }),
   );
+
+  /* ---------------- 文件对话框 ---------------- */
+
+  /**
+   * 打开 / 保存对话框只负责「弹原生窗口 + 拿路径」。
+   * 路径能不能用（存在性、扩展名）与内容怎么写，统一交给 Python 的 system.file_*，
+   * 保证页面看到的结论与后端完全一致，不在 JS 侧另写一套校验。
+   */
+  function fileFilters(extensions) {
+    const exts = (Array.isArray(extensions) ? extensions : [])
+      .map((item) => String(item).trim().replace(/^\./, '').toLowerCase())
+      .filter(Boolean);
+    if (!exts.length) return undefined;
+    return [
+      { name: '支持的文件', extensions: exts },
+      { name: '所有文件', extensions: ['*'] },
+    ];
+  }
+
+  ipcMain.handle('toolkit:files-open', async (_event, payload) => {
+    const { title, extensions, defaultPath } = payload || {};
+    const win = getWindow();
+    const options = {
+      title: title || '打开文件',
+      defaultPath: defaultPath || undefined,
+      filters: fileFilters(extensions),
+      properties: ['openFile'],
+    };
+    try {
+      const result =
+        win && !win.isDestroyed() ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+      if (result.canceled || !result.filePaths.length) return ok({ canceled: true });
+      return ok({ canceled: false, path: result.filePaths[0] });
+    } catch (error) {
+      log.warn(`打开文件对话框失败: ${error.message || error}`);
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('toolkit:files-save', async (_event, payload) => {
+    const { title, extensions, suggestedName, defaultPath } = payload || {};
+    const win = getWindow();
+    const options = {
+      title: title || '导出文件',
+      defaultPath: defaultPath || suggestedName || undefined,
+      filters: fileFilters(extensions),
+      properties: ['createDirectory', 'showOverwriteConfirmation'],
+    };
+    try {
+      const result =
+        win && !win.isDestroyed() ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return ok({ canceled: true });
+      return ok({ canceled: false, path: result.filePath });
+    } catch (error) {
+      log.warn(`保存文件对话框失败: ${error.message || error}`);
+      return fail(error);
+    }
+  });
 
   ipcMain.handle('toolkit:runtime', async () => {
     const interpreter = manager.interpreter;

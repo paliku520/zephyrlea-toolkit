@@ -1,9 +1,11 @@
 'use strict';
 
+/** 允许打开的音频扩展名：既用于原生对话框筛选，也用于兜底校验。 */
+const AUDIO_EXTENSIONS = ['wav', 'flac', 'ogg', 'oga', 'opus', 'mp3', 'aiff', 'aif', 'm4a'];
+
 const els = {
   capability: document.getElementById('capability'),
   capabilityText: document.getElementById('capability-text'),
-  file: document.getElementById('file'),
   pick: document.getElementById('pick'),
   dropzone: document.getElementById('dropzone'),
   picked: document.getElementById('picked'),
@@ -20,6 +22,8 @@ const els = {
   candidatesWrap: document.getElementById('candidates-wrap'),
   candidates: document.getElementById('candidates'),
   summary: document.getElementById('summary'),
+  export: document.getElementById('export'),
+  exportStamp: document.getElementById('export-stamp'),
   noticeCard: document.getElementById('notice-card'),
   notice: document.getElementById('notice'),
   noticeSummary: document.getElementById('notice-summary'),
@@ -27,15 +31,15 @@ const els = {
 
 const state = {
   path: null,
-  label: '',
   ready: false,
   busy: false,
+  result: null,
 };
 
 const engineSelect = window.UiSelect.create(document.getElementById('engine-host'), {
   options: [
-    { value: 'tempogram', label: 'tempogram（默认，按频段包络找重复间隔）' },
-    { value: 'peaks', label: 'peaks（5.x 引擎，按最强峰值间距计数）' },
+    { value: 'tempogram', label: 'tempogram（默认）' },
+    { value: 'peaks', label: 'peaks（5.x）' },
   ],
   value: 'tempogram',
 });
@@ -50,22 +54,34 @@ const limitSelect = window.UiSelect.create(document.getElementById('limit-host')
   value: '240',
 });
 
+function paintStamp(target, text, tone) {
+  target.textContent = text || '';
+  target.classList.toggle('error', tone === 'error');
+  target.classList.toggle('ok', tone === 'ok');
+}
+
 function setStamp(text, tone) {
-  els.stamp.textContent = text || '';
-  els.stamp.classList.toggle('error', tone === 'error');
-  els.stamp.classList.toggle('ok', tone === 'ok');
+  paintStamp(els.stamp, text, tone);
+}
+
+function setExportStamp(text, tone) {
+  paintStamp(els.exportStamp, text, tone);
 }
 
 function setBusy(busy) {
   state.busy = busy;
   els.analyse.disabled = busy || !state.ready || !state.path;
   els.pick.disabled = busy;
+  els.export.disabled = busy || !state.result;
   els.analyse.textContent = busy ? '分析中…' : '分析';
 }
 
 function resetResult() {
   els.resultCard.hidden = true;
   els.noticeCard.hidden = true;
+  state.result = null;
+  els.export.disabled = true;
+  setExportStamp('');
 }
 
 function fillSummary(target, rows) {
@@ -77,10 +93,6 @@ function fillSummary(target, rows) {
     dd.textContent = row.value === null || row.value === undefined ? '—' : String(row.value);
     target.append(dt, dd);
   }
-}
-
-function renderSummary(rows) {
-  fillSummary(els.summary, rows);
 }
 
 function renderCandidates(items) {
@@ -119,7 +131,7 @@ function renderReading(data) {
     { label: '读数区间', value: `${reading.audioStartText} → ${reading.audioEndText}` },
     { label: '精确读数', value: reading.bpmExact },
   ];
-  renderSummary([...(data.summary || []), ...extra]);
+  fillSummary(els.summary, [...(data.summary || []), ...extra]);
 
   els.noticeCard.hidden = true;
   els.resultCard.hidden = false;
@@ -132,28 +144,64 @@ function renderNotice(data) {
   els.noticeCard.hidden = false;
 }
 
-function pickFile(file) {
-  if (!file) return;
+/* ---------------- 文件：对话框与校验都走外壳的 files.* ---------------- */
 
-  // Electron 31 的 File 上仍带 path；没有 path 就明确告诉用户该怎么做
-  const filePath = file.path;
-  if (!filePath) {
+function applyFile(info) {
+  if (!info) return;
+
+  if (info.ok === false) {
     state.path = null;
-    state.label = '';
-    els.picked.textContent = '拿不到文件路径，请把文件拖到上方区域后再试';
-    setStamp('无法定位文件', 'error');
+    resetResult();
+    els.picked.textContent = info.reason || '这个文件用不了';
+    setStamp(info.reason || '文件不可用', 'error');
     setBusy(false);
     return;
   }
 
-  state.path = filePath;
-  state.label = file.name;
-  els.picked.textContent = filePath;
-  els.picked.title = filePath;
+  state.path = info.path;
+  els.picked.textContent = `${info.path}（${info.sizeText}）`;
+  els.picked.title = info.path;
+  resetResult();
   setBusy(false);
-  setStamp('已选择，正在分析…');
   analyse();
 }
+
+async function openFile() {
+  if (state.busy) return;
+  setStamp('等待选择文件…');
+
+  try {
+    const info = await window.ToolBridge.shell('files.open', {
+      title: '选择音频文件',
+      extensions: AUDIO_EXTENSIONS,
+    });
+    if (info.canceled) {
+      setStamp('已取消');
+      return;
+    }
+    applyFile(info);
+  } catch (error) {
+    setStamp(`打开失败：${error.message}`, 'error');
+  }
+}
+
+async function acceptDropped(file) {
+  const path = file && file.path;
+  if (!path) {
+    setStamp('拿不到拖入文件的路径，请改用「选择音频文件」按钮', 'error');
+    return;
+  }
+
+  setStamp('校验文件…');
+  try {
+    const info = await window.ToolBridge.shell('files.inspect', { path, extensions: AUDIO_EXTENSIONS });
+    applyFile(info);
+  } catch (error) {
+    setStamp(`校验失败：${error.message}`, 'error');
+  }
+}
+
+/* ---------------- 分析 ---------------- */
 
 async function analyse() {
   if (!state.path || state.busy) return;
@@ -181,6 +229,8 @@ async function analyse() {
       renderNotice(data);
       setStamp('未检测到稳定节拍');
     }
+    // 无读数也能导出（JSON 里会写明「未检测到」）
+    state.result = data;
   } catch (error) {
     setStamp(`分析失败：${error.message}`, 'error');
     els.notice.textContent = error.message;
@@ -191,6 +241,38 @@ async function analyse() {
     setBusy(false);
   }
 }
+
+/* ---------------- 导出（保存框在主进程，写入在 Python） ---------------- */
+
+async function exportJson() {
+  if (!state.result || state.busy) return;
+
+  const suggestedName = (state.result.export && state.result.export.suggestedName) || 'bpm.json';
+  els.export.disabled = true;
+  setExportStamp('等待保存位置…');
+
+  try {
+    const picked = await window.ToolBridge.shell('files.saveAs', {
+      title: '导出 BPM 读数',
+      suggestedName,
+      extensions: ['json'],
+    });
+    if (picked.canceled) {
+      setExportStamp('已取消');
+      return;
+    }
+
+    const out = await window.ToolBridge.call('bpm.export', { path: picked.path });
+    if (out.saved) setExportStamp(`已写入 ${out.result.path}（${out.result.bytesText}）`, 'ok');
+    else setExportStamp('没有写入');
+  } catch (error) {
+    setExportStamp(`导出失败：${error.message}`, 'error');
+  } finally {
+    els.export.disabled = !state.result || state.busy;
+  }
+}
+
+/* ---------------- 依赖探测 ---------------- */
 
 async function loadCapabilities() {
   try {
@@ -214,14 +296,9 @@ async function loadCapabilities() {
 
 /* ---------------- 事件 ---------------- */
 
-els.pick.addEventListener('click', () => els.file.click());
-
-els.file.addEventListener('change', () => {
-  pickFile(els.file.files && els.file.files[0]);
-  els.file.value = '';
-});
-
+els.pick.addEventListener('click', openFile);
 els.analyse.addEventListener('click', analyse);
+els.export.addEventListener('click', exportJson);
 
 for (const el of [els.tempoMin, els.tempoMax]) {
   el.addEventListener('change', () => {
@@ -240,7 +317,7 @@ els.dropzone.addEventListener('drop', (event) => {
   event.preventDefault();
   els.dropzone.classList.remove('drag');
   const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-  pickFile(file);
+  acceptDropped(file);
 });
 
 // 拖到页面其它位置时不要被浏览器当成导航

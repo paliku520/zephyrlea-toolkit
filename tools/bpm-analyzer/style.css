@@ -61,6 +61,22 @@
   min-width: 0;
 }
 
+/*
+ * 自绘下拉默认 inline-block + min-width:132px，宽度由内容撑开。
+ * 放在网格里必须显式撑满一列，否则长选项会把控件顶出所在列（压住相邻的输入框）。
+ */
+.field .ui-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
 .range-field {
   display: flex;
   gap: 8px;

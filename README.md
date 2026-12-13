@@ -69,7 +69,8 @@ zephyrlea-toolkit/
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座
 │   ├── logger.py              # ★ 可复用日志初始化（文件 + 控制台）
 │   ├── requirements.txt       # 后端依赖（BPM 测试需要：realtime-bpm-analyzer / numpy / soundfile）
-│   ├── system/settings_service.py   # 系统服务：setting.json 读写 + 运行时探测
+│   ├── system/settings_service.py   # 系统服务：setting.json 读写 + 运行时探测 + 文件访问
+│   ├── system/file_io.py            # ★ 公共文件模块：路径校验、原子写入（工具共用）
 │   └── tools/                 # 每个工具一个后端脚本
 ├── tools/                     # 每个工具一个页面目录
 ├── data/setting.json          # 运行期配置（gitignore，首次写入自动创建）

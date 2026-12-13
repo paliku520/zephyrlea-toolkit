@@ -53,7 +53,7 @@ const registry = [
     kind: 'service',
     name: '系统服务',
     icon: 'cpu',
-    description: '设置持久化与运行时探测',
+    description: '设置持久化、运行时探测与公共文件访问',
     python: 'python/system/settings_service.py',
     lifecycle: 'persistent',
   },

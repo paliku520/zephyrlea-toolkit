@@ -217,6 +217,27 @@ const shellApi = {
   'app.status': () => ({
     procs: [...state.procs.entries()].map(([toolId, proc]) => ({ toolId, ...proc })),
   }),
+
+  /* ---------------- 文件：对话框在主进程，校验与写入在系统服务 ----------------
+   * 工具页统一用这四个方法，不自己碰文件系统：
+   *   files.open     弹打开框 + 校验（拿到的就是可用的路径）
+   *   files.inspect  只校验已知路径（拖放拿到路径时用）
+   *   files.saveAs   弹保存框，只返回将要写入的路径，不写
+   *   files.write    真正写入（原子写，UTF-8）
+   */
+  'files.open': async (params) => {
+    const { title, extensions, defaultPath } = params || {};
+    const picked = await window.toolkit.files.open({ title, extensions, defaultPath });
+    if (picked.canceled) return { canceled: true };
+    const info = await window.toolkit.invoke('system', 'file.inspect', { path: picked.path, extensions });
+    return { canceled: false, ...info };
+  },
+  'files.inspect': (params) => window.toolkit.invoke('system', 'file.inspect', params || {}),
+  'files.saveAs': (params) => {
+    const { title, extensions, suggestedName, defaultPath } = params || {};
+    return window.toolkit.files.save({ title, extensions, suggestedName, defaultPath });
+  },
+  'files.write': (params) => window.toolkit.invoke('system', 'file.write', params || {}),
 };
 
 window.addEventListener('message', async (event) => {

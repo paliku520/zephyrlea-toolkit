@@ -1,4 +1,4 @@
-"""系统服务：设置持久化 + 运行时探测。
+"""系统服务：设置持久化 + 运行时探测 + 文件访问。
 
 它是注册表里 kind='service' 的常驻进程，不进侧边栏，但所有页面都能调用。
 
@@ -17,6 +17,11 @@
     settings.set      → {patch: {...}} 或 {path: "appearance.theme", value: "light"}
     settings.reset    → 恢复默认并落盘
     runtime.info      → Python 解释器、venv 判定、数据目录、配置路径与文件状态
+    file.inspect      → {path, extensions?} 校验路径是否可打开，返回已格式化的文件信息
+    file.write        → {path, content, append?} 原子写入 UTF-8 文本（导出用）
+
+文件相关的实现全部在 ``file_io.py``（与本文件同目录的公共模块），这里只做参数
+校验与注册，方便其它工具后端直接 import 复用同一段逻辑。
 """
 
 from __future__ import annotations
@@ -29,6 +34,9 @@ import sys
 from datetime import datetime
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import file_io  # noqa: E402
 
 from __version__ import APP_NAME, __version__ as APP_VERSION  # noqa: E402
 from rpc import RpcError, Server  # noqa: E402
@@ -320,6 +328,43 @@ def runtime_info(params: dict) -> dict:
         },
         "settings": file_meta(),
     }
+
+
+# ---------------------------------------------------------------- 文件访问
+
+
+@server.method("file.inspect")
+def file_inspect(params: dict) -> dict:
+    raw_path = params.get("path")
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise RpcError("path 必须是非空字符串", -32602)
+
+    extensions = params.get("extensions")
+    if extensions is not None and not isinstance(extensions, list):
+        raise RpcError("extensions 必须是数组（如 ['mp3', '.wav']）", -32602)
+
+    info = file_io.inspect_path(raw_path, [str(item) for item in extensions] if extensions else None)
+    level = "info" if info["ok"] else "warning"
+    getattr(log, level)(f"文件校验 {info['path']} → {'可用' if info['ok'] else info['reason']}")
+    return info
+
+
+@server.method("file.write")
+def file_write(params: dict) -> dict:
+    raw_path = params.get("path")
+    content = params.get("content")
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise RpcError("path 必须是非空字符串", -32602)
+    if not isinstance(content, str):
+        raise RpcError("content 必须是字符串", -32602)
+
+    try:
+        result = file_io.write_text(raw_path, content, bool(params.get("append")))
+    except (OSError, ValueError) as exc:
+        raise RpcError(f"写入失败：{exc}", -32603) from exc
+
+    log.info(f"文件已写入 {result['path']}（{result['bytesText']}）")
+    return result
 
 
 if __name__ == "__main__":

@@ -7,15 +7,22 @@
 1. 找到可用的解码器（soundfile 优先，缺失时退回标准库 wave，只认 WAV）；
 2. 把多声道混成单声道、按需截断，再交给 analyze_channel_data；
 3. 把读数整理成「已经格式化好」的结构，前端不需要再做任何换算。
+
+导出走 ``system/file_io.py`` 的公共写入（原子写），打开路径由外壳的 files.* 白名单
+弹原生对话框，本文件不碰对话框、也不重复实现文件校验。
 """
 
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "system"))
+
+import file_io  # noqa: E402
 
 from rpc import RpcError, Server  # noqa: E402
 
@@ -26,6 +33,9 @@ DEFAULT_TEMPO_MIN = 90
 DEFAULT_TEMPO_MAX = 180
 DEFAULT_MAX_SECONDS = 240
 MIN_SECONDS = 1.0
+# 最近一次分析结果：导出时直接复用，不必让页面把整包数据回传
+_LAST: dict = {}
+
 EXTENSIONS = (
     ".wav", ".wave", ".flac", ".ogg", ".oga", ".opus", ".mp3", ".aiff", ".aif", ".aifc", ".m4a",
 )
@@ -322,11 +332,25 @@ def analyze(params: dict) -> dict:
     }
 
     if reading is None:
+        _LAST.clear()
+        _LAST.update(
+            {
+                "analyzedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "library": library_version,
+                "engine": engine,
+                "tempoMin": tempo_min,
+                "tempoMax": tempo_max,
+                "file": file_info,
+                "reading": None,
+                "found": False,
+            }
+        )
         return {
             **base,
             "found": False,
             "notice": "这段音频里没有找到稳定的节拍。无固定鼓点的音乐、人声或静音都属于这种情况，"
             "可以换一首鼓点清楚的曲子再试。",
+            "export": {"suggestedName": file_io.safe_name(path.stem, ".json"), "ext": "json"},
         }
 
     confidence = getattr(reading, "confidence", None)
@@ -339,7 +363,7 @@ def analyze(params: dict) -> dict:
         confidence_hint = "置信度是「这个读数正确」的概率，基于 90–180 BPM 的标注基准校准。"
 
     audio = getattr(reading, "audio", None)
-    return {
+    payload = {
         **base,
         "found": True,
         "reading": {
@@ -354,7 +378,105 @@ def analyze(params: dict) -> dict:
             "audioStartText": "—" if audio is None else f"{_mmss(float(audio.start))}（第 {float(audio.start):.1f} 秒）",
             "audioEndText": "—" if audio is None else f"{_mmss(float(audio.end))}（第 {float(audio.end):.1f} 秒）",
         },
+        "export": {"suggestedName": file_io.safe_name(path.stem, ".json"), "ext": "json"},
     }
+
+    _LAST.clear()
+    _LAST.update(
+        {
+            "analyzedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "library": library_version,
+            "engine": engine,
+            "tempoMin": tempo_min,
+            "tempoMax": tempo_max,
+            "file": file_info,
+            "reading": reading,
+            "found": True,
+        }
+    )
+    return payload
+
+
+def _export_document() -> dict:
+    """把最近一次分析整理成可存档的 JSON 结构（数值与结论都保留原样）。"""
+    if not _LAST:
+        raise RpcError("还没有分析结果，先选一个音频文件", -32603)
+
+    reading = _LAST.get("reading")
+    document = {
+        "tool": {
+            "id": "bpm-analyzer",
+            "library": f"realtime-bpm-analyzer {_LAST.get('library')} (Apache-2.0, Python port)",
+            "credit": "https://github.com/dlepaux/realtime-bpm-analyzer",
+        },
+        "exportedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "analyzedAt": _LAST.get("analyzedAt"),
+        "source": {
+            "name": _LAST["file"]["name"],
+            "path": _LAST["file"]["path"],
+            "sizeBytes": None,
+            "format": _LAST["file"]["format"],
+            "sampleRate": _LAST["file"]["sampleRateText"],
+            "channels": _LAST["file"]["channels"],
+            "durationSeconds": _LAST["file"]["durationSeconds"],
+            "analyzedSeconds": _LAST["file"]["analyzedSeconds"],
+            "decoder": _LAST["file"]["decoder"],
+        },
+        "analysis": {
+            "engine": _LAST.get("engine"),
+            "tempoRange": {"min": _LAST.get("tempoMin"), "max": _LAST.get("tempoMax")},
+            "found": bool(_LAST.get("found")),
+        },
+    }
+
+    try:
+        document["source"]["sizeBytes"] = pathlib.Path(_LAST["file"]["path"]).stat().st_size
+    except OSError:
+        document["source"]["sizeBytes"] = None
+
+    if reading is None:
+        document["analysis"]["bpm"] = None
+        document["analysis"]["note"] = "未检测到稳定节拍"
+        return document
+
+    audio = getattr(reading, "audio", None)
+    document["analysis"].update(
+        {
+            "bpm": round(float(reading.bpm), 2),
+            "bpmExact": round(float(getattr(reading, "bpm_exact", reading.bpm)), 2),
+            "confidence": None if getattr(reading, "confidence", None) is None else round(float(reading.confidence), 4),
+            "candidates": [
+                {"bpm": float(getattr(item, "bpm", 0)), "relation": str(getattr(item, "relation", "other"))}
+                for item in (getattr(reading, "candidates", ()) or ())
+            ],
+            "audio": None if audio is None else {"start": round(float(audio.start), 2), "end": round(float(audio.end), 2)},
+        }
+    )
+    return document
+
+
+@server.method("bpm.export")
+def export(params: dict) -> dict:
+    """导出最近一次读数：不给 path 只返回内容（预览 / 剪贴板），给了 path 就原子写入。"""
+    document = _export_document()
+    content = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+    suggested = file_io.safe_name(pathlib.Path(_LAST["file"]["name"]).stem, ".json")
+
+    raw_path = params.get("path")
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        return {
+            "saved": False,
+            "suggestedName": suggested,
+            "content": content,
+            "bytesText": file_io.human_size(len(content.encode("utf-8"))),
+        }
+
+    try:
+        saved = file_io.write_text(raw_path, content)
+    except (OSError, ValueError) as exc:
+        raise RpcError(f"导出失败：{exc}", -32603) from exc
+
+    return {"saved": True, "suggestedName": suggested, "result": saved}
 
 
 if __name__ == "__main__":

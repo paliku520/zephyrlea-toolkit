@@ -88,6 +88,12 @@ select.setValue('b'); // 静默设置，不触发 onChange
 | `app.settings.get` / `.set` / `.reset` | 设置读写（最终仍落到系统服务进程） |
 | `app.restartAll` | 重启全部后端进程 |
 | `app.setDebug` / `app.openDebug` | 切换调试模式 / 打开调试控制台 |
+| `files.open` | 弹原生打开框 + 校验，返回 `{canceled}` 或已校验的文件信息（`ok` / `reason` / `sizeText` / `ext` …） |
+| `files.inspect` | 只校验一个已知路径（拖放拿到路径时用），返回结构同 `files.open` |
+| `files.saveAs` | 弹原生保存框，只返回 `{canceled, path}`，不写文件 |
+| `files.write` | 真正写入 UTF-8 文本（原子写，父目录自动创建），返回 `{path, bytesText, overwrote}` |
+
+需要「打开文件 / 导出文件」的工具不要自己碰文件系统，也不要在页面里判断扩展名：对话框由主进程弹（原生、模态到窗口），校验与写入统一走 `python/system/file_io.py` 注册的 `file.inspect` / `file.write`，页面只调用上面四个 `files.*`。这样每个工具的实现只有「拿到路径 → 交给自己的后端算 → 要写就交给系统服务写」三步。
 
 ## 应用图标
 
