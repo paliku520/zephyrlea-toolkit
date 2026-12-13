@@ -1,0 +1,115 @@
+# ---------- 系统 / 通用 ----------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+desktop.ini
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+.cache/
+tmp/
+
+# ---------- 环境变量 / 密钥（务必不要提交） ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.*
+credentials.*
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.so
+*.egg
+*.egg-info/
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# ---------- Node / 前端 ----------
+node_modules/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+dist/
+dist-ssr/
+.vite/
+.turbo/
+.next/
+.nuxt/
+.output/
+coverage/
+*.local
+.eslintcache
+.stylelintcache
+
+# ---------- Java / Kotlin / Gradle ----------
+target/
+*.class
+*.jar
+*.war
+!.mvn/wrapper/maven-wrapper.jar
+.gradle/
+out/
+bin/
+*.iml
+
+# ---------- Go ----------
+*.test
+*.out
+go.work
+go.work.sum
+vendor/
+
+# ---------- Rust ----------
+/target/
+**/*.rs.bk
+
+# ---------- C / C++ ----------
+*.o
+*.obj
+*.a
+*.lib
+*.dylib
+*.exe
+
+# ---------- IDE / 编辑器 ----------
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.code-workspace
+*.sublime-workspace
+
+# ---------- 杂项 ----------
+*.tgz
+*.zip
+!/.github/*.zip
+
+# ---------- Agent ----------
+.workbuddy/memory/
