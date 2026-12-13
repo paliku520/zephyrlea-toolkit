@@ -225,7 +225,7 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
     if (isDebugEnabled && !isDebugEnabled()) {
       return fail({ message: '调试模式未开启，请到「设置 → 调试」中开启', code: 'EDEBUG_OFF' });
     }
-    debugWindow.openDebugWindow({ parent: getWindow(), currentTheme: currentTheme() });
+    debugWindow.openDebugWindow({ currentTheme: currentTheme() });
     log.info('调试控制台已打开');
     return ok({ open: true });
   });
@@ -234,7 +234,7 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
     if (isDebugEnabled && !isDebugEnabled()) {
       return fail({ message: '调试模式未开启，请到「设置 → 调试」中开启', code: 'EDEBUG_OFF' });
     }
-    const opened = debugWindow.toggleDebugWindow({ parent: getWindow(), currentTheme: currentTheme() });
+    const opened = debugWindow.toggleDebugWindow({ currentTheme: currentTheme() });
     log.info(opened ? '调试控制台已打开' : '调试控制台已关闭');
     return ok({ open: opened });
   });

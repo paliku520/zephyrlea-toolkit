@@ -4,7 +4,10 @@
  * 调试控制台窗口。
  *
  * 设计：
- *   - 独立子窗口（parent = 主窗口），关掉不影响主窗口；
+ *   - 独立窗口，关掉不影响主窗口；
+ *   - **不设 parent**：Windows 上 parent 会成为「拥有者窗口」，拥有者窗口恒定浮在主窗口
+ *     之上，图钉的置顶开关就永远关不掉——想要「可选置顶」必须让它做普通顶层窗口，
+ *     主窗口关闭时由 index.js 显式联动关闭；
  *   - 主进程与 Python 的日志都汇到这里，主窗口不再显示任何调试信息；
  *   - 保留最近若干行历史，窗口打开后先把历史补齐再继续追加；
  *   - 是否允许打开由设置项 debug.enabled 控制（--dev 视为开启）。
@@ -94,7 +97,7 @@ function getDebugWindow() {
   return isDebugOpen() ? debugWindow : null;
 }
 
-function openDebugWindow({ parent = null, currentTheme = 'dark' } = {}) {
+function openDebugWindow({ currentTheme = 'dark' } = {}) {
   theme = currentTheme;
   if (isDebugOpen()) {
     if (debugWindow.isMinimized()) debugWindow.restore();
@@ -107,7 +110,6 @@ function openDebugWindow({ parent = null, currentTheme = 'dark' } = {}) {
     height: 640,
     minWidth: 660,
     minHeight: 420,
-    parent: parent || undefined,
     backgroundColor: theme === 'light' ? '#ffffff' : '#0f1115',
     icon: path.join(PROJECT_ROOT, 'assets', 'iron-origin.ico'),
     title: '调试控制台',

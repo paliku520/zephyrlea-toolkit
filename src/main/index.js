@@ -85,7 +85,7 @@ function attachDebugShortcut(win) {
       log.warn('调试模式未开启，忽略 Ctrl+Shift+D（可在「设置 → 调试」中开启）');
       return;
     }
-    debugWindow.toggleDebugWindow({ parent: mainWindow, currentTheme: themeName });
+    debugWindow.toggleDebugWindow({ currentTheme: themeName });
   });
 }
 
@@ -144,6 +144,9 @@ function createWindow() {
   if (isDev) mainWindow.webContents.openDevTools({ mode: 'detach' });
 
   mainWindow.on('closed', () => {
+    // 控制台不再是主窗口的子窗口（那样会被 Windows 当「拥有者窗口」恒定置顶），
+    // 所以主窗口关闭时手动收掉，避免只剩一个控制台窗口吊着应用。
+    debugWindow.closeDebugWindow();
     mainWindow = null;
   });
 
@@ -191,7 +194,7 @@ function bootstrap() {
     win.webContents.once('did-finish-load', () => {
       setTimeout(() => {
         if (!debugWindow.isDebugOpen()) {
-          debugWindow.openDebugWindow({ parent: win, currentTheme: themeName });
+          debugWindow.openDebugWindow({ currentTheme: themeName });
           log.info('调试模式已开启，自动打开控制台');
         }
       }, 900);
@@ -307,7 +310,7 @@ function bootstrap() {
         console.log('[screenshot] saved:', target);
 
         if (debugShotPath) {
-          const dbg = debugWindow.openDebugWindow({ parent: win, currentTheme: themeName });
+          const dbg = debugWindow.openDebugWindow({ currentTheme: themeName });
           await new Promise((resolve) => setTimeout(resolve, 2200));
           const debugImage = await dbg.webContents.capturePage();
           const debugTarget = path.resolve(debugShotPath);
