@@ -364,4 +364,6 @@ async function boot() {
   document.documentElement.dataset.booted = '1';
 }
 
+window.WindowChrome.init();
+
 boot();

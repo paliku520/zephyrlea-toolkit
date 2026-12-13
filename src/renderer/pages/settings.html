@@ -8,6 +8,7 @@
     />
     <title>设置</title>
     <link rel="stylesheet" href="../tool-base.css" />
+    <link rel="stylesheet" href="../ui-select.css" />
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body class="page-settings">
@@ -68,13 +69,7 @@
               <strong>空闲释放</strong>
               <p class="hint">工具后端闲置超过这个时长就自动关闭，下次调用时自动重新拉起</p>
             </div>
-            <select class="select" id="idle-release">
-              <option value="0">立即退出</option>
-              <option value="1">1 分钟</option>
-              <option value="5">5 分钟</option>
-              <option value="15">15 分钟</option>
-              <option value="30">30 分钟</option>
-            </select>
+            <div class="ui-select" id="idle-release"></div>
           </div>
 
           <div class="row actions">
@@ -148,6 +143,7 @@
     </section>
 
     <script src="../tool-bridge.js"></script>
+    <script src="../ui-select.js"></script>
     <script src="settings.js"></script>
   </body>
 </html>

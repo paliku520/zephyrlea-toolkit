@@ -24,6 +24,18 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('toolkit', {
+  /**
+   * 自绘标题栏：窗口控制（始终作用于发起调用的那个窗口）。
+   * 渲染层拿不到 BrowserWindow，只能操作自己所在的窗口。
+   */
+  win: {
+    minimize: () => unwrap('window:minimize'),
+    toggleMaximize: () => unwrap('window:toggle-maximize'),
+    close: () => unwrap('window:close'),
+    state: () => unwrap('window:state'),
+    onMaximizeChange: (cb) => subscribe('window:maximized-changed', cb),
+  },
+
   /** 注册表：{ tools, pages, routes } */
   registry: () => unwrap('toolkit:registry'),
 

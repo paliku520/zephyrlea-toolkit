@@ -8,6 +8,7 @@ const { PROJECT_ROOT, validateRegistry } = require('./registry');
 const { resolvePython } = require('./python-config');
 const { ToolManager } = require('./tool-manager');
 const { registerIpc, markQuitting } = require('./ipc');
+const { attachWindowChrome, registerWindowChromeIpc } = require('./window-chrome');
 const { createLogger, getLogFile, closeLog } = require('./logger');
 const { bootOptions, createSettings } = require('./settings');
 const { APP_VERSION, VERSION_ERROR } = require('./version');
@@ -103,6 +104,9 @@ function createWindow() {
     minHeight: 620,
     backgroundColor: BACKGROUND[resolvedTheme(boot.theme)],
     show: false,
+    // 自绘标题栏：去掉系统边框，三枚按钮由渲染层绘制。
+    // Windows 上 thickFrame 默认开启，所以边缘拖拽缩放、贴边吸附仍然可用。
+    frame: false,
     autoHideMenuBar: true,
     title: `ZephyrLea Toolkit v${APP_VERSION}`,
     webPreferences: {
@@ -113,6 +117,8 @@ function createWindow() {
       spellcheck: false,
     },
   });
+
+  attachWindowChrome(mainWindow);
 
   mainWindow.loadFile(path.join(PROJECT_ROOT, 'src', 'renderer', 'index.html'));
 
@@ -164,6 +170,8 @@ function bootstrap() {
     log.warn(`注册表自检发现 ${problems.length} 个问题`);
     for (const line of problems) log.warn('  - ' + line);
   }
+
+  registerWindowChromeIpc();
 
   registerIpc({
     manager,

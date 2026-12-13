@@ -51,10 +51,12 @@ zephyrlea-toolkit/
 │   ├── main/                  # 主进程：index 入口、registry ★注册表、settings 门面、
 │   │                          #   python-config 解释器解析、python-bridge 子进程客户端、
 │   │                          #   tool-manager 进程池、logger 日志、version 版本、
-│   │                          #   debug-window 调试控制台、ipc 通道
+│   │                          #   debug-window 调试控制台、ipc 通道、
+│   │                          #   window-chrome 自绘标题栏的窗口控制
 │   ├── preload/preload.js     # contextBridge 暴露 window.toolkit
 │   └── renderer/              # 外壳 index.html / app.js / app.css、tool-base.css、
-│                              #   icons.js、tool-bridge.js、debug.*、pages/{home,settings}
+│                              #   icons.js、tool-bridge.js、debug.*、pages/{home,settings}、
+│                              #   window-titlebar.js 标题栏按钮、ui-select.js/.css 自绘下拉
 ├── python/
 │   ├── __version__.py         # ★ 版本号唯一来源（改版本只改这里）
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座

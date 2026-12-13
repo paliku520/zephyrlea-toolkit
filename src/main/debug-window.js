@@ -15,6 +15,7 @@ const { BrowserWindow } = require('electron');
 
 const { PROJECT_ROOT } = require('./registry');
 const { onLine } = require('./logger');
+const { attachWindowChrome } = require('./window-chrome');
 
 const HISTORY_LIMIT = 800;
 
@@ -101,6 +102,8 @@ function openDebugWindow({ parent = null, currentTheme = 'dark' } = {}) {
     title: '调试控制台',
     autoHideMenuBar: true,
     show: false,
+    // 与主窗口一致：自绘标题栏
+    frame: false,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
@@ -109,6 +112,8 @@ function openDebugWindow({ parent = null, currentTheme = 'dark' } = {}) {
       spellcheck: false,
     },
   });
+
+  attachWindowChrome(debugWindow);
 
   debugWindow.loadFile(path.join(PROJECT_ROOT, 'src', 'renderer', 'debug.html'));
   debugWindow.once('ready-to-show', () => debugWindow.show());

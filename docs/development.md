@@ -43,6 +43,36 @@
    ICONS['my-icon'] = [['path', { d: 'M4 12h16' }], ['circle', { cx: '12', cy: '12', r: '3' }]];
    ```
 
+## 复用自绘控件
+
+原生 `<select>` / 滚动条在 Windows 上无法跟随主题，外壳已经把这两样自绘好了，页面直接复用：
+
+**下拉框**（`src/renderer/ui-select.js`，样式 `ui-select.css`）：
+
+```html
+<link rel="stylesheet" href="../../src/renderer/ui-select.css" />
+<div class="ui-select" id="my-select"></div>
+<script src="../../src/renderer/ui-select.js"></script>
+```
+
+```js
+const select = window.UiSelect.create(document.getElementById('my-select'), {
+  options: [
+    { value: 'a', label: '选项 A' },
+    { value: 'b', label: '选项 B' },
+  ],
+  value: 'a',
+  onChange: (value) => console.log('用户选了', value), // 仅在值变化时触发
+});
+
+select.setValue('b'); // 静默设置，不触发 onChange
+```
+
+**滚动条**：`tool-base.css` 已内置，页面不需要额外引入什么。只要滚动容器的祖先里
+`html` 带 `data-scrolling="1"`，滑块就会加亮加宽；这个标记由 `tool-bridge.js` 自动维护
+（滚动时打上，停止 900ms 后摘掉）。自己写独立页面时若没引 `tool-bridge.js`，可以照抄
+`window-titlebar.js` 里的那段监听。
+
 ## 页面可用的外壳能力
 
 页面除了 `ToolBridge.call()` 走 Python，还可以用 `ToolBridge.shell()` 调这些只读 / 导航能力（白名单之外一律拒绝）：

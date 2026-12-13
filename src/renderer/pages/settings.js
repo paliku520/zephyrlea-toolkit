@@ -30,6 +30,27 @@ const els = {
 
 let settings = null;
 let resetArmed = false;
+let idleSelect = null;
+
+/** 空闲释放下拉：换成自绘组件（原生 <select> 的弹层在 Windows 上不跟随主题）。 */
+function initIdleSelect() {
+  idleSelect = window.UiSelect.create(els.idleRelease, {
+    value: '5',
+    options: [
+      { value: '0', label: '立即退出' },
+      { value: '1', label: '1 分钟' },
+      { value: '5', label: '5 分钟' },
+      { value: '15', label: '15 分钟' },
+      { value: '30', label: '30 分钟' },
+    ],
+    onChange: (value) => {
+      const idleReleaseMinutes = Number(value);
+      save({ runtime: { idleReleaseMinutes } }).catch(() => {
+        if (settings) render(settings); // 保存失败就回滚到上一次成功的值
+      });
+    },
+  });
+}
 
 function setSaveState(text, kind = '') {
   els.saveState.textContent = text;
@@ -55,7 +76,7 @@ function render(data) {
   els.rememberWindow.checked = data.startup?.rememberWindow !== false;
   els.singleInstance.checked = data.startup?.singleInstance !== false;
   els.restoreLastPage.checked = Boolean(data.startup?.restoreLastPage);
-  if (data.runtime) els.idleRelease.value = String(data.runtime.idleReleaseMinutes ?? 5);
+  if (data.runtime && idleSelect) idleSelect.setValue(String(data.runtime.idleReleaseMinutes ?? 5));
   if (data.debug) els.debugEnabled.checked = data.debug.enabled === true;
   renderDebugFoot(els.debugEnabled.checked);
 }
@@ -127,13 +148,6 @@ els.scale.addEventListener('change', () => {
 });
 
 /* ---------------- 运行时 ---------------- */
-
-els.idleRelease.addEventListener('change', () => {
-  const idleReleaseMinutes = Number(els.idleRelease.value);
-  save({ runtime: { idleReleaseMinutes } }).catch(() => {
-    if (settings) render(settings); // 保存失败就回滚到上一次成功的值
-  });
-});
 
 /* ---------------- 启动行为 ---------------- */
 
@@ -256,6 +270,8 @@ els.btnReset.addEventListener('click', async () => {
 });
 
 /* ---------------- 启动 ---------------- */
+
+initIdleSelect();
 
 async function boot() {
   try {

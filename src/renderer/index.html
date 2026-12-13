@@ -37,6 +37,28 @@
             <h1 id="tool-title">加载中…</h1>
             <p id="tool-desc"></p>
           </div>
+
+          <div class="window-controls" id="window-controls">
+            <button class="win-btn" type="button" data-win="minimize" title="最小化" aria-label="最小化">
+              <svg viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M1 5h8" />
+              </svg>
+            </button>
+            <button class="win-btn" type="button" data-win="maximize" title="最大化" aria-label="最大化">
+              <svg class="icon-max" viewBox="0 0 10 10" aria-hidden="true">
+                <rect x="1" y="1" width="8" height="8" />
+              </svg>
+              <svg class="icon-restore" viewBox="0 0 10 10" aria-hidden="true">
+                <rect x="1" y="3" width="6" height="6" />
+                <path d="M3 3V1h6v6H7" />
+              </svg>
+            </button>
+            <button class="win-btn danger" type="button" data-win="close" title="关闭" aria-label="关闭">
+              <svg viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M1.7 1.7l6.6 6.6M8.3 1.7L1.7 8.3" />
+              </svg>
+            </button>
+          </div>
         </header>
 
         <div class="stage">
@@ -51,6 +73,7 @@
     </div>
 
     <script src="icons.js"></script>
+    <script src="window-titlebar.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

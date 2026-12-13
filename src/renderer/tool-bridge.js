@@ -164,6 +164,23 @@
     },
   };
 
+  // 滚动时打标记，让自绘滚动条短暂加亮加宽（与外壳、调试控制台同一套）
+  (() => {
+    const root = document.documentElement;
+    let timer = null;
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (root.dataset.scrolling !== '1') root.dataset.scrolling = '1';
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          delete root.dataset.scrolling;
+        }, 900);
+      },
+      { passive: true, capture: true },
+    );
+  })();
+
   // 告诉外壳"我准备好了，请把上下文发过来"
   window.parent.postMessage({ type: 'toolkit:hello' }, '*');
 })();

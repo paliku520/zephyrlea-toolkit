@@ -392,3 +392,5 @@ async function boot() {
 }
 
 boot();
+
+window.WindowChrome.init();
