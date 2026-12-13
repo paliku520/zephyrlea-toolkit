@@ -26,6 +26,7 @@ import sys
 import traceback
 from typing import Any, Callable
 
+from __version__ import __version__ as APP_VERSION
 from logger import setup_logger
 
 PARSE_ERROR = -32700
@@ -74,7 +75,7 @@ def _result(req_id: Any, result: Any) -> dict:
 class Server:
     """一个工具的后端进程 = 一个 Server 实例。"""
 
-    def __init__(self, name: str, version: str = "0.1.0") -> None:
+    def __init__(self, name: str, version: str = APP_VERSION) -> None:
         self.name = name
         self.version = version
         self._methods: dict[str, Callable[[dict[str, Any]], Any]] = {}

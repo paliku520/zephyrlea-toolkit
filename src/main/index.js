@@ -10,6 +10,7 @@ const { ToolManager } = require('./tool-manager');
 const { registerIpc, markQuitting } = require('./ipc');
 const { createLogger, getLogFile, closeLog } = require('./logger');
 const { bootOptions, createSettings } = require('./settings');
+const { APP_VERSION, VERSION_ERROR } = require('./version');
 const debugWindow = require('./debug-window');
 
 const log = createLogger('main');
@@ -103,7 +104,7 @@ function createWindow() {
     backgroundColor: BACKGROUND[resolvedTheme(boot.theme)],
     show: false,
     autoHideMenuBar: true,
-    title: 'ZephyrLea Toolkit',
+    title: `ZephyrLea Toolkit v${APP_VERSION}`,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
@@ -149,7 +150,8 @@ function beginShutdown() {
 }
 
 function bootstrap() {
-  log.info(`启动 Electron ${process.versions.electron} · Node ${process.versions.node} · ${process.platform}/${process.arch}`);
+  log.info(`启动 ZephyrLea Toolkit v${APP_VERSION} · Electron ${process.versions.electron} · Node ${process.versions.node} · ${process.platform}/${process.arch}`);
+  if (VERSION_ERROR) log.warn(VERSION_ERROR);
   log.info(`Python 解释器: ${interpreter.command}（来源=${interpreter.source}）`);
   log.info(`本次日志文件: ${getLogFile()}`);
   log.info(

@@ -37,6 +37,10 @@ npm start                       # 启动应用
 | `npm run selftest` | 不开窗口，纯 Node 侧逐个验证工具进程的 JSON-RPC 握手 |
 | `npm run smoke` | 启动 Electron → 调一次 Python → 打印 PASS 后退出 |
 | `npm run screenshot` | 截图到 `.tmp/ui.png`（`--page=<id>` 指定页面，`--screenshot-debug=<path>` 顺带截调试控制台） |
+| `npm run version:show` | 打印当前版本（来源 `python/__version__.py`） |
+| `npm run version:sync` | 把版本同步进 `package.json`（仅打包前需要） |
+| `npm run eol:check` | 检查换行符是否符合约定（文本 LF、批处理 CRLF） |
+| `npm run eol:fix` | 就地修正换行符 |
 
 ## 目录结构
 
@@ -52,6 +56,7 @@ zephyrlea-toolkit/
 │   │   ├── python-bridge.js   # 单个后端子进程的 JSON-RPC 客户端
 │   │   ├── tool-manager.js    # 多进程池与生命周期
 │   │   ├── logger.js          # 主进程日志（写共享文件，来源 main/bridge/ipc）
+│   │   ├── version.js         # 从 __version__.py 读取版本（不启动 Python）
 │   │   ├── debug-window.js    # 调试控制台子窗口 + 日志汇聚
 │   │   └── ipc.js             # IPC 通道（信封式返回）
 │   ├── preload/preload.js     # contextBridge 暴露 window.toolkit
@@ -67,6 +72,7 @@ zephyrlea-toolkit/
 │           ├── home.html / home.css / home.js
 │           └── settings.html / settings.css / settings.js
 ├── python/
+│   ├── __version__.py         # ★ 版本号唯一来源（改版本只改这里）
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座
 │   ├── logger.py              # ★ 可复用日志初始化（文件 + 控制台）
 │   ├── requirements.txt
@@ -83,7 +89,9 @@ zephyrlea-toolkit/
 ├── data/                      # 运行期配置（gitignore，首次写入自动创建）
 │   └── setting.json
 ├── logs/                      # 运行日志（已 gitignore）
-└── scripts/selftest.js        # 协议自检
+└── scripts/
+    ├── selftest.js            # 协议自检
+    └── version.js             # 版本查看 / 同步 package.json
 ```
 
 ## 调用链
@@ -258,6 +266,48 @@ except Exception:
 - **路径**：日志文件、日志目录、配置文件、数据目录，支持打开 / 在文件夹中定位 / 复制。
 - **页面操作**：直接跳到某个内置页面或工具（主窗口随之切换），以及「重载当前页」。
 - 控制台只是实时看，日志仍然照常写入 `logs/app-*.log`；关掉窗口不影响主窗口运行。
+
+## 版本号
+
+唯一来源是 **`python/__version__.py`**：
+
+```python
+__version__ = "0.1.0"   # 语义化版本 MAJOR.MINOR.PATCH，可带 -rc.1 / +build 后缀
+```
+
+改版本只改这一行，下面这些地方会全部跟着变，不需要改任何其他文件：
+
+- 窗口标题（`ZephyrLea Toolkit v0.1.0`）与启动日志
+- 侧边栏品牌区的版本号、主页副标题
+- 设置 → 高级设置 → 运行时的「应用版本」
+- 调试控制台标题栏
+- Python 后端的 `initialize` 握手版本（各工具不再硬编码版本）
+- `runtime.info` 返回的 `app.version`
+
+主进程用 `src/main/version.js` 直接读取这个文件并做语义化格式校验，**不会为此启动 Python**；格式不合法时回退 `0.0.0` 并在日志里告警，不会影响启动。
+
+`package.json` 的 `version` 只被打包工具读取，日常开发无需关心；准备打包时执行一次 `npm run version:sync` 即可，`npm run version:show` 可随时核对两者是否一致。
+
+## 换行符
+
+Windows 本地开发，采用 **工作区 CRLF / 仓库 LF** 的组合：
+
+| 位置 | 换行 | 谁负责 |
+| --- | --- | --- |
+| 工作区文件（编辑器里看到的） | CRLF | `.editorconfig`（`end_of_line = crlf`）约束编辑器；`npm run eol:fix` 兜底修正 |
+| git 仓库内存储 | LF | `.gitattributes` 的 `* text=auto` + `core.autocrlf=true` 自动转换 |
+
+这样本地所有文件都是 Windows 原生的 CRLF，而 `git add` 时 git 静默转成 LF 存储——**不会再出现 `CRLF will be replaced by LF` 告警**，以后进 CI / Docker / WSL 或换 Mac 也不会因为 CRLF 报错。
+
+换新机器 clone 后确认一次即可：
+
+```bash
+git config core.autocrlf true   # 仓库已带 .gitattributes，这一步保证转换方向正确
+npm run eol:check               # 检查工作区是否为 CRLF
+npm run eol:fix                 # 若有非 CRLF 文件（比如脚本生成的），一条命令修好
+```
+
+> 注意：Node/Python 以文本模式写文件时可能写出 LF（Python 的 `write_text` 在 Windows 上默认给 CRLF，Node 的 `fs.writeFileSync` 则原样写入）。做完批量生成后跑一次 `npm run eol:check`，有偏离再用 `eol:fix`。
 
 ## 新增一个工具
 

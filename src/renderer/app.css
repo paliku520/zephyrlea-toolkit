@@ -100,6 +100,12 @@ body {
   line-height: 1.2;
 }
 
+.brand-version {
+  font-size: 10px;
+  color: var(--text-faint);
+  letter-spacing: 0.3px;
+}
+
 .brand-text strong {
   font-size: 14px;
   letter-spacing: 0.2px;

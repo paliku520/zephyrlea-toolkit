@@ -15,7 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from rpc import RpcError, Server  # noqa: E402
 
-server = Server("text-stats", "0.1.0")
+server = Server("text-stats")
 
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]")
 LATIN_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9'’_-]*")

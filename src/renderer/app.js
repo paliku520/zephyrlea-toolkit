@@ -17,6 +17,7 @@ const state = {
   currentId: null,
   procs: new Map(), // toolId -> { state, pid }
   settings: null,
+  version: '',
   theme: 'dark',
   debug: false, // 调试模式：关闭时不显示任何工具运行状态
 };
@@ -205,6 +206,7 @@ window.addEventListener('message', async (event) => {
         theme: state.theme,
         scale: state.settings?.appearance?.scale ?? 1,
         debug: state.debug,
+        appVersion: state.version,
       },
       '*',
     );
@@ -306,9 +308,16 @@ async function boot() {
     state.tools = registry.tools || [];
     state.pages = registry.pages || [];
     state.routes = registry.routes || {};
+    state.version = registry.version || '';
   } catch (error) {
     showPlaceholder(`读取注册表失败：${error.message}`);
     return;
+  }
+
+  if (state.version) {
+    document.title = `ZephyrLea Toolkit v${state.version}`;
+    const brandVersion = document.getElementById('brand-version');
+    if (brandVersion) brandVersion.textContent = `v${state.version}`;
   }
 
   renderNav();

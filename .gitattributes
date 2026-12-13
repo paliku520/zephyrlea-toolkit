@@ -1,9 +1,9 @@
-# 换行策略：仓库内文本统一存 LF；工作区按类型还原。
-# 只写 *.bat 一条也能消掉 "LF will be replaced by CRLF" 的告警，
-# 但显式声明 text=auto 可以让 git 不再对二进制/文本猜测。
-* text=auto eol=lf
+# 换行策略：仓库内统一存 LF，工作区按 Windows 习惯 checkout 为 CRLF。
+# 由 core.autocrlf=true 完成转换（首次 clone 后执行一次 git config core.autocrlf true 即可）。
+# 好处：本地编辑器看到的都是 CRLF；进 CI / 容器 / 跨平台协作时仓库里仍是干净的 LF。
+* text=auto
 
-# Windows 批处理必须 CRLF：cmd 对仅 LF 的 .bat 在个别场景下解析异常
+# 批处理显式声明，避免不同机器的 autocrlf 设置影响
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
@@ -13,3 +13,4 @@
 *.jpg binary
 *.ico binary
 *.exe binary
+*.woff2 binary

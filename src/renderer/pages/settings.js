@@ -171,6 +171,7 @@ async function loadRuntime() {
   const info = await window.ToolBridge.shell('app.runtime');
   const py = info.python || {};
   const rows = [
+    ['应用版本', info.version ? `v${info.version}` : '—'],
     ['Electron', info.electron || '—'],
     ['Node', info.node || '—'],
     ['Electron 平台', info.platform || '—'],

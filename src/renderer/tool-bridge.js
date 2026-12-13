@@ -20,6 +20,7 @@
   let seq = 0;
   let toolMeta = null;
   let debugEnabled = false;
+  let appVersion = '';
 
   let resolveReady;
   const ready = new Promise((resolve) => {
@@ -57,6 +58,7 @@
 
     if (data.type === 'toolkit:init') {
       toolMeta = data.tool || null;
+      appVersion = data.appVersion || '';
       applyTheme(data.theme);
       setDebugMode(data.debug);
       resolveReady(toolMeta);
@@ -150,6 +152,9 @@
     onDebugMode: (handler) => subscribe(debugHandlers, handler),
     get debugEnabled() {
       return debugEnabled;
+    },
+    get appVersion() {
+      return appVersion;
     },
     get theme() {
       return document.documentElement.dataset.theme || 'dark';

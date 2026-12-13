@@ -16,7 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from rpc import RpcError, Server  # noqa: E402
 
-server = Server("hello-world", "0.1.0")
+server = Server("hello-world")
 
 
 @server.method("hello.greet")

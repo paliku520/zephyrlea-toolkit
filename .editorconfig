@@ -1,0 +1,17 @@
+# 编辑器统一换行与缩进，配合 .gitattributes + core.autocrlf 使用。
+# Windows 本地开发，编辑器读写统一 CRLF；git 提交时自动转成 LF 存储。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = true
+
+[*.py]
+indent_size = 4
+
+[*.md]
+trim_trailing_whitespace = false

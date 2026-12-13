@@ -19,7 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from rpc import Server  # noqa: E402
 
-server = Server("system-info", "0.1.0")
+server = Server("system-info")
 
 _UNITS = ("B", "KB", "MB", "GB", "TB", "PB")
 

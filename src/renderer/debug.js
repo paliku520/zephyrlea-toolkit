@@ -236,6 +236,7 @@ async function refreshInfo() {
 
     const py = info.runtime?.python || {};
     els.meta.textContent = [
+      `v${info.version || '?'}`,
       `Electron ${info.runtime?.electron || '?'}`,
       `Python ${py.ok === false ? '不可用' : py.version || '?'}（${py.source || '?'}）`,
       `日志 ${(info.paths?.logFile || '').split(/[\\/]/).pop()}`,

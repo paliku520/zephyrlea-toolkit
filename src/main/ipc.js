@@ -16,6 +16,7 @@ const { probeVersion } = require('./python-config');
 const { createLogger, getLogFile, getLogDir } = require('./logger');
 const { DATA_DIR, SETTINGS_FILE } = require('./settings');
 const debugWindow = require('./debug-window');
+const { APP_VERSION } = require('./version');
 
 const log = createLogger('ipc');
 
@@ -53,6 +54,7 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
       tools: publicToolList(),
       pages: publicPageList(),
       routes: routeTable(),
+      version: APP_VERSION,
     }),
   );
 
@@ -60,6 +62,7 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
     const interpreter = manager.interpreter;
     const probe = await probeVersion(interpreter);
     return ok({
+      version: APP_VERSION,
       electron: process.versions.electron,
       node: process.versions.node,
       chrome: process.versions.chrome,
@@ -138,6 +141,7 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
     }
 
     return ok({
+      version: APP_VERSION,
       runtime: {
         electron: process.versions.electron,
         node: process.versions.node,

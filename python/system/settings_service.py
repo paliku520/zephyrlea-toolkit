@@ -30,6 +30,7 @@ from datetime import datetime
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+from __version__ import APP_NAME, __version__ as APP_VERSION  # noqa: E402
 from rpc import RpcError, Server  # noqa: E402
 
 SERVER_NAME = "system"
@@ -58,7 +59,7 @@ DEFAULTS: dict = {
     },
 }
 
-server = Server(SERVER_NAME, "0.1.0")
+server = Server(SERVER_NAME)
 log = server.log
 
 
@@ -269,6 +270,11 @@ def settings_reset(params: dict) -> dict:
 def runtime_info(params: dict) -> dict:
     is_venv = sys.prefix != getattr(sys, "base_prefix", sys.prefix)
     return {
+        "app": {
+            "name": APP_NAME,
+            "version": APP_VERSION,
+            "pid": os.getpid(),
+        },
         "python": {
             "version": ".".join(str(part) for part in sys.version_info[:3]),
             "implementation": platform.python_implementation(),

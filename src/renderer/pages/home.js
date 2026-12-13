@@ -8,6 +8,12 @@ const els = {
 
 const state = { procs: new Map() };
 let debugMode = false;
+let toolCount = 0;
+
+function renderSubtitle() {
+  const version = window.ToolBridge.appVersion ? ` · v${window.ToolBridge.appVersion}` : '';
+  els.sub.textContent = toolCount ? `${toolCount} 个工具 · 点击卡片进入${version}` : '还没有工具';
+}
 
 /** 工具运行状态只在调试模式开启时显示 */
 function applyDebugMode(enabled) {
@@ -113,8 +119,8 @@ async function load() {
     applyStatus(status.procs || []);
     renderCards(tools || []);
 
-    const count = (tools || []).length;
-    els.sub.textContent = count ? `${count} 个工具 · 点击卡片进入` : '还没有工具';
+    toolCount = (tools || []).length;
+    renderSubtitle();
   } catch (error) {
     els.sub.textContent = `载入失败：${error.message}`;
   }
@@ -136,6 +142,7 @@ window.ToolBridge.ready.then((tool) => {
   if (tool && tool.name) document.title = tool.name;
   debugMode = window.ToolBridge.debugEnabled;
   applyDebugMode(debugMode);
+  renderSubtitle();
 });
 
 load();
