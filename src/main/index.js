@@ -7,9 +7,10 @@ const { app, BrowserWindow, shell, nativeTheme } = require('electron');
 const { PROJECT_ROOT, validateRegistry } = require('./registry');
 const { resolvePython } = require('./python-config');
 const { ToolManager } = require('./tool-manager');
-const { registerIpc } = require('./ipc');
+const { registerIpc, markQuitting } = require('./ipc');
 const { createLogger, getLogFile, closeLog } = require('./logger');
 const { bootOptions, createSettings } = require('./settings');
+const debugWindow = require('./debug-window');
 
 const log = createLogger('main');
 
@@ -22,6 +23,8 @@ const shotArg = process.argv.find((arg) => arg.startsWith('--screenshot='));
 const screenshotPath = shotArg ? shotArg.slice('--screenshot='.length) : null;
 const pageArg = process.argv.find((arg) => arg.startsWith('--page=')) || process.argv.find((arg) => arg.startsWith('--tool='));
 const screenshotPage = pageArg ? pageArg.slice(pageArg.indexOf('=') + 1) : null;
+const debugShotArg = process.argv.find((arg) => arg.startsWith('--screenshot-debug='));
+const debugShotPath = debugShotArg ? debugShotArg.slice('--screenshot-debug='.length) : null;
 
 const BACKGROUND = { dark: '#0f1115', light: '#f4f5f7' };
 
@@ -34,14 +37,41 @@ const manager = new ToolManager({ interpreter });
 
 let settings = null;
 
+// 调试模式：设置项 + --dev 视为开启；运行中改设置会即时更新
+let debugAllowed = Boolean(boot.debug) || isDev;
+let themeName = resolvedTheme(boot.theme);
+
 /** 把设置变化推给渲染层（主题/缩放由外壳统一下发到 iframe）。 */
 function broadcast(type, payload) {
+  if (type === 'appearance' && payload && payload.theme) {
+    themeName = resolvedTheme(payload.theme);
+  }
+  if (type === 'settings-changed' && payload && payload.debug) {
+    debugAllowed = Boolean(payload.debug.enabled) || isDev;
+  }
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('toolkit:settings-changed', { type, payload });
   }
 }
 
 settings = createSettings({ manager, getWindow: () => mainWindow, log, broadcast });
+
+/** Ctrl+Shift+D 开关调试控制台（仅在调试模式开启时可用） */
+function attachDebugShortcut(win) {
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const withCtrl = process.platform === 'darwin' ? input.meta : input.control;
+    if (!withCtrl || !input.shift) return;
+    if (String(input.key).toLowerCase() !== 'd') return;
+
+    event.preventDefault();
+    if (!debugAllowed) {
+      log.warn('调试模式未开启，忽略 Ctrl+Shift+D（可在「设置 → 调试」中开启）');
+      return;
+    }
+    debugWindow.toggleDebugWindow({ parent: mainWindow, currentTheme: themeName });
+  });
+}
 
 function resolvedTheme(theme) {
   if (theme === 'system') return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
@@ -77,6 +107,8 @@ function createWindow() {
     else mainWindow.show();
   });
 
+  attachDebugShortcut(mainWindow);
+
   // 缩放必须等 webContents 就绪后应用，否则会被导航重置
   mainWindow.webContents.on('did-finish-load', () => {
     mainWindow.webContents.setZoomFactor(boot.scale);
@@ -101,6 +133,12 @@ function createWindow() {
   return mainWindow;
 }
 
+/** 进入退出流程：先停掉窗口推送，再杀子进程，避免已销毁窗口的发送噪声 */
+function beginShutdown() {
+  markQuitting();
+  debugWindow.markShuttingDown();
+}
+
 function bootstrap() {
   log.info(`启动 Electron ${process.versions.electron} · Node ${process.versions.node} · ${process.platform}/${process.arch}`);
   log.info(`Python 解释器: ${interpreter.command}（来源=${interpreter.source}）`);
@@ -116,9 +154,28 @@ function bootstrap() {
     for (const line of problems) log.warn('  - ' + line);
   }
 
-  registerIpc({ manager, settings, getWindow: () => mainWindow, devMode: isDev });
+  registerIpc({
+    manager,
+    settings,
+    getWindow: () => mainWindow,
+    devMode: isDev,
+    isDebugEnabled: () => debugAllowed,
+    getTheme: () => themeName,
+  });
 
   const win = createWindow();
+
+  // 调试模式开启时，启动后自动弹出一次控制台（关闭后本次会话不再自动弹）
+  if (debugAllowed && !isSelfTest && !screenshotPath) {
+    win.webContents.once('did-finish-load', () => {
+      setTimeout(() => {
+        if (!debugWindow.isDebugOpen()) {
+          debugWindow.openDebugWindow({ parent: win, currentTheme: themeName });
+          log.info('调试模式已开启，自动打开控制台');
+        }
+      }, 900);
+    });
+  }
 
   console.log(
     `[main] Electron ${process.versions.electron} · Node ${process.versions.node} · Python(${interpreter.source}) ${interpreter.command}`,
@@ -135,12 +192,14 @@ function bootstrap() {
         console.log('[self-test] python ok:', result && result.message);
         console.log('[self-test] settings:', config.path, 'exists=' + config.exists);
         console.log('[self-test] PASS');
+        beginShutdown();
         manager.killAllSync();
         closeLog();
         app.exit(0);
       } catch (error) {
         log.error(`自检失败: ${error && error.message ? error.message : error}`);
         console.error('[self-test] FAIL:', error && error.message ? error.message : error);
+        beginShutdown();
         manager.killAllSync();
         closeLog();
         app.exit(1);
@@ -184,12 +243,25 @@ function bootstrap() {
         fs.writeFileSync(target, image.toPNG());
         log.info(`截图已保存: ${target}`);
         console.log('[screenshot] saved:', target);
+
+        if (debugShotPath) {
+          const dbg = debugWindow.openDebugWindow({ parent: win, currentTheme: themeName });
+          await new Promise((resolve) => setTimeout(resolve, 2200));
+          const debugImage = await dbg.webContents.capturePage();
+          const debugTarget = path.resolve(debugShotPath);
+          fs.mkdirSync(path.dirname(debugTarget), { recursive: true });
+          fs.writeFileSync(debugTarget, debugImage.toPNG());
+          log.info(`调试控制台截图已保存: ${debugTarget}`);
+          console.log('[screenshot] debug saved:', debugTarget);
+        }
+        beginShutdown();
         manager.killAllSync();
         closeLog();
         app.exit(0);
       } catch (error) {
         log.error(`截图失败: ${error}`);
         console.error('[screenshot] FAIL:', error);
+        beginShutdown();
         manager.killAllSync();
         closeLog();
         app.exit(1);
@@ -225,6 +297,7 @@ app.on('window-all-closed', () => {
 
 // 退出前同步强杀 Python 子进程，避免 Windows 上残留孤儿进程
 app.on('will-quit', () => {
+  beginShutdown();
   log.info('应用退出');
   manager.killAllSync();
   closeLog();

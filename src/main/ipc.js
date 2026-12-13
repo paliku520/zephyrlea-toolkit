@@ -8,11 +8,14 @@
  * "Error invoking remote method ..." 噪声。
  */
 
-const { ipcMain } = require('electron');
-const { publicToolList, publicPageList, routeTable, getEntry } = require('./registry');
+const { ipcMain, BrowserWindow, clipboard, shell } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const { publicToolList, publicPageList, routeTable, getEntry, PROJECT_ROOT } = require('./registry');
 const { probeVersion } = require('./python-config');
-const { createLogger } = require('./logger');
+const { createLogger, getLogFile, getLogDir } = require('./logger');
 const { DATA_DIR, SETTINGS_FILE } = require('./settings');
+const debugWindow = require('./debug-window');
 
 const log = createLogger('ipc');
 
@@ -22,7 +25,28 @@ const fail = (error) => ({
   error: { message: error?.message || String(error), code: error?.code || null },
 });
 
-function registerIpc({ manager, settings, getWindow, devMode }) {
+/** 应用退出中：停止向窗口推送，避免"Render frame was disposed"噪声 */
+let quitting = false;
+function markQuitting() {
+  quitting = true;
+}
+
+/** 把事件推给所有窗口（主窗口 + 调试控制台），跳过正在销毁的窗口 */
+function broadcast(channel, payload) {
+  if (quitting) return;
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.isDestroyed()) continue;
+    const contents = win.webContents;
+    if (!contents || contents.isDestroyed()) continue;
+    try {
+      contents.send(channel, payload);
+    } catch {
+      /* 窗口正在销毁，忽略这一次推送 */
+    }
+  }
+}
+
+function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, getTheme }) {
   // 外壳启动时一次性拿到全部静态结构（工具、页面、路由）
   ipcMain.handle('toolkit:registry', () =>
     ok({
@@ -99,6 +123,127 @@ function registerIpc({ manager, settings, getWindow, devMode }) {
     return ok({ restarted: toolIds });
   });
 
+  ipcMain.handle('toolkit:processes', () => ok({ processes: manager.describeRuntime() }));
+
+  // ---------------- 调试控制台 ----------------
+  ipcMain.handle('debug:info', async () => {
+    const interpreter = manager.interpreter;
+    const probe = await probeVersion(interpreter);
+    let current = null;
+    try {
+      const loaded = await settings.get();
+      current = { path: loaded.path, data: loaded.data, file: loaded.file, exists: loaded.exists };
+    } catch (error) {
+      current = { path: SETTINGS_FILE, error: error.message };
+    }
+
+    return ok({
+      runtime: {
+        electron: process.versions.electron,
+        node: process.versions.node,
+        chrome: process.versions.chrome,
+        platform: `${process.platform}/${process.arch}`,
+        python: {
+          source: interpreter.source,
+          command: interpreter.command,
+          ok: probe.ok,
+          version: probe.version,
+          error: probe.error || null,
+        },
+      },
+      paths: {
+        projectRoot: PROJECT_ROOT,
+        logFile: getLogFile(),
+        logDir: getLogDir(),
+        dataDir: DATA_DIR,
+        settingFile: SETTINGS_FILE,
+      },
+      settings: current,
+      processes: manager.describeRuntime(),
+      debugEnabled: Boolean(isDebugEnabled && isDebugEnabled()),
+    });
+  });
+
+  ipcMain.handle('debug:pages', () =>
+    ok({ tools: publicToolList(), pages: publicPageList() }),
+  );
+
+  ipcMain.handle('debug:history', () => ok({ lines: debugWindow.getHistory() }));
+
+  ipcMain.handle('debug:navigate', (_event, payload) => {
+    const { id } = payload || {};
+    const win = getWindow();
+    if (win && !win.isDestroyed()) win.webContents.send('debug:navigate', { id });
+    return ok({ id });
+  });
+
+  ipcMain.handle('debug:reload', () => {
+    const win = getWindow();
+    if (win && !win.isDestroyed()) win.webContents.send('debug:reload');
+    return ok({ reloaded: true });
+  });
+
+  ipcMain.handle('debug:open-path', async (_event, payload) => {
+    const which = payload?.which || 'logDir';
+    const targets = {
+      logDir: getLogDir(),
+      logFile: getLogFile(),
+      dataDir: DATA_DIR,
+      settingFile: SETTINGS_FILE,
+    };
+    const target = targets[which];
+    if (!target) return fail({ message: `未知路径: ${which}` });
+
+    // 文件用「在文件夹中显示」，目录直接打开；文件不存在时退回到父目录
+    if (which === 'logFile' || which === 'settingFile') {
+      if (fs.existsSync(target)) {
+        shell.showItemInFolder(target);
+        return ok({ opened: target });
+      }
+      shell.openPath(path.dirname(target));
+      return ok({ opened: path.dirname(target) });
+    }
+    shell.openPath(target);
+    return ok({ opened: target });
+  });
+
+  ipcMain.handle('debug:copy', (_event, payload) => {
+    clipboard.writeText(String(payload?.text ?? ''));
+    return ok({ copied: true });
+  });
+
+  ipcMain.handle('debug:clear', () => {
+    debugWindow.clearHistory();
+    return ok({ cleared: true });
+  });
+
+  ipcMain.handle('toolkit:debug-open', () => {
+    if (isDebugEnabled && !isDebugEnabled()) {
+      return fail({ message: '调试模式未开启，请到「设置 → 调试」中开启', code: 'EDEBUG_OFF' });
+    }
+    debugWindow.openDebugWindow({ parent: getWindow(), currentTheme: currentTheme() });
+    log.info('调试控制台已打开');
+    return ok({ open: true });
+  });
+
+  ipcMain.handle('toolkit:debug-toggle', () => {
+    if (isDebugEnabled && !isDebugEnabled()) {
+      return fail({ message: '调试模式未开启，请到「设置 → 调试」中开启', code: 'EDEBUG_OFF' });
+    }
+    const opened = debugWindow.toggleDebugWindow({ parent: getWindow(), currentTheme: currentTheme() });
+    log.info(opened ? '调试控制台已打开' : '调试控制台已关闭');
+    return ok({ open: opened });
+  });
+
+  ipcMain.handle('toolkit:debug-close', () => {
+    debugWindow.closeDebugWindow();
+    return ok({ open: false });
+  });
+
+  function currentTheme() {
+    return typeof getTheme === 'function' ? getTheme() : 'dark';
+  }
+
   // ---------------- 设置（读写都由系统服务进程负责） ----------------
   ipcMain.handle('toolkit:settings-get', async () => {
     try {
@@ -132,14 +277,13 @@ function registerIpc({ manager, settings, getWindow, devMode }) {
     return ok({ remembered: payload?.pageId || null });
   });
 
-  const forward = (channel) => (payload) => {
-    const win = typeof getWindow === 'function' ? getWindow() : null;
-    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
-  };
-
-  manager.on('status', forward('toolkit:status'));
-  manager.on('log', forward('toolkit:log'));
-  manager.on('notification', forward('toolkit:notification'));
+  // 状态与通知推给所有窗口（主窗口看导航点，调试控制台看进程列表）
+  manager.on('status', (payload) => broadcast('toolkit:status', payload));
+  manager.on('notification', (payload) => broadcast('toolkit:notification', payload));
+  manager.on('log', (payload) => {
+    broadcast('toolkit:log', payload);
+    if (payload && payload.line) debugWindow.pushPythonLine(payload.toolId, payload.line);
+  });
 }
 
-module.exports = { registerIpc };
+module.exports = { registerIpc, markQuitting };

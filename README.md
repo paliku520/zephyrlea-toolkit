@@ -36,7 +36,7 @@ npm start                       # 启动应用
 | `npm run start:safe` | 加上 `--no-sandbox --disable-gpu` 启动（远程桌面 / 虚拟机 / GPU 异常时用） |
 | `npm run selftest` | 不开窗口，纯 Node 侧逐个验证工具进程的 JSON-RPC 握手 |
 | `npm run smoke` | 启动 Electron → 调一次 Python → 打印 PASS 后退出 |
-| `npm run screenshot` | 截图到 `.tmp/ui.png`（加 `--page=<id>` 可指定主页/设置/任意工具） |
+| `npm run screenshot` | 截图到 `.tmp/ui.png`（`--page=<id>` 指定页面，`--screenshot-debug=<path>` 顺带截调试控制台） |
 
 ## 目录结构
 
@@ -52,6 +52,7 @@ zephyrlea-toolkit/
 │   │   ├── python-bridge.js   # 单个后端子进程的 JSON-RPC 客户端
 │   │   ├── tool-manager.js    # 多进程池与生命周期
 │   │   ├── logger.js          # 主进程日志（写共享文件，来源 main/bridge/ipc）
+│   │   ├── debug-window.js    # 调试控制台子窗口 + 日志汇聚
 │   │   └── ipc.js             # IPC 通道（信封式返回）
 │   ├── preload/preload.js     # contextBridge 暴露 window.toolkit
 │   └── renderer/
@@ -60,6 +61,7 @@ zephyrlea-toolkit/
 │       ├── app.css
 │       ├── tool-base.css      # 页面公共样式（含浅色主题变量）
 │       ├── tool-bridge.js     # 页面里的 window.ToolBridge
+│       ├── debug.html / debug.css / debug.js   # 调试控制台界面
 │       └── pages/             # 内置页面
 │           ├── home.html / home.css / home.js
 │           └── settings.html / settings.css / settings.js
@@ -185,7 +187,7 @@ except Exception:
 
 - 工具卡片全部由注册表生成，点卡片即切到该工具；
 - 卡片右下角显示后端进程状态（未启动 / 运行中 / 启动失败），随进程状态实时刷新；
-- 下方列出 Electron / Node / Python 版本、解释器路径、数据目录与配置文件路径。
+- 页面本身不展示版本号、路径、pid 等调试信息，这些统一放到调试控制台。
 
 ### 设置
 
@@ -198,6 +200,7 @@ except Exception:
 | 启动行为 | 记住窗口尺寸 | 退出时记录大小与位置，下次启动恢复 |
 | 启动行为 | 单实例运行 | 再次启动时拉起已有窗口（改完需重启生效） |
 | 启动行为 | 启动时恢复上次页面 | 关闭时记住停留页面；关掉则每次从主页开始 |
+| 调试 | 调试模式 | 开启后可用独立调试控制台（Ctrl+Shift+D），启动时自动弹出一次 |
 
 ### setting.json
 
@@ -213,7 +216,8 @@ except Exception:
     "restoreLastPage": false,
     "lastPage": "home",
     "window": { "width": 1180, "height": 780, "x": null, "y": null }
-  }
+  },
+  "debug": { "enabled": false }
 }
 ```
 
@@ -236,6 +240,18 @@ except Exception:
 | `app.open` | 切到指定页面或工具（`{ id }`） |
 | `app.settings.get` / `app.settings.set` / `app.settings.reset` | 设置读写（最终仍落到系统服务进程） |
 | `app.restartAll` | 重启全部后端进程 |
+| `app.openDebug` | 打开调试控制台窗口 |
+
+## 调试控制台
+
+主窗口只用来干活，调试信息全部集中在独立的调试控制台窗口（`src/renderer/debug.html`）。
+
+- **打开方式**：设置 → 调试 → 开启「调试模式」，再点「打开调试控制台」；或随时按 `Ctrl+Shift+D`。开启调试模式后，应用启动会**自动弹一次**（手动关掉后本次会话不再自动弹）。`--dev` 启动时也视为调试模式开启。
+- **实时日志**：主进程（`main` / `ipc` / `bridge:*`）与 Python（`py:*`）合流成一条时间线，支持级别过滤（ALL / DEBUG / INFO / WARN / ERROR）、关键字搜索、暂停（缓冲新日志）与清屏。
+- **进程管理**：每个后端一条，显示状态与 pid，可单独重启；顶部还有「重启全部后端」。
+- **路径**：日志文件、日志目录、配置文件、数据目录，支持打开 / 在文件夹中定位 / 复制。
+- **页面操作**：直接跳到某个内置页面或工具（主窗口随之切换），以及「重载当前页」。
+- 控制台只是实时看，日志仍然照常写入 `logs/app-*.log`；关掉窗口不影响主窗口运行。
 
 ## 新增一个工具
 
@@ -283,6 +299,9 @@ except Exception:
 
 **设置改了没生效 / 配置文件被手改坏了？**
 设置页的「恢复默认」会重写 `data/setting.json`。若手工编辑导致 JSON 非法，启动时系统服务会记录一条 WARNING 并回退到默认值，同时设置页顶部会提示读取异常——不会卡在启动阶段。
+
+**主窗口为什么看不到日志、pid、版本号了？**
+这些属于调试信息，统一收进了调试控制台（`Ctrl+Shift+D`），主窗口只保留导航与页面内容。设置页的「运行时」分组仍然展示环境信息，那是用户主动打开查看的配置页。
 
 **`setting.json` 会被 git 提交吗？**
 不会，`data/` 已加入 `.gitignore`。默认值写在 `settings_service.py` 的 `DEFAULTS` 里，跟着代码走。

@@ -14,7 +14,6 @@
   --warn: #d29922;
   --err: #f85149;
   --sidebar-w: 248px;
-  --statusbar-h: 30px;
 }
 
 /* 浅色主题：只换变量，布局与组件样式完全复用 */
@@ -58,7 +57,7 @@ body {
 .app {
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
-  grid-template-rows: 1fr var(--statusbar-h);
+  grid-template-rows: 1fr;
   height: 100vh;
 }
 
@@ -276,28 +275,6 @@ body {
   flex: none;
 }
 
-.ghost-btn {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-dim);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.ghost-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-  border-color: #33404f;
-}
-
-.ghost-btn:active {
-  transform: translateY(1px);
-}
-
 .stage {
   position: relative;
   flex: 1;
@@ -324,51 +301,6 @@ body {
 
 .placeholder.show {
   display: grid;
-}
-
-/* ---------------- 状态栏 ---------------- */
-
-.statusbar {
-  grid-row: 2;
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 14px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-elev);
-  font-size: 11px;
-  color: var(--text-faint);
-}
-
-.status-procs {
-  display: flex;
-  gap: 6px;
-  overflow: hidden;
-}
-
-.proc-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-elev-2);
-  color: var(--text-dim);
-  font-size: 11px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.proc-chip:hover {
-  border-color: #33404f;
-  color: var(--text);
-}
-
-.proc-chip .dot {
-  margin-top: 0;
 }
 
 ::-webkit-scrollbar {

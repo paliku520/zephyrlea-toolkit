@@ -17,6 +17,9 @@ const els = {
   restoreLastPage: document.getElementById('restoreLastPage'),
   runtimeKv: document.getElementById('runtime-kv'),
   runtimeFoot: document.getElementById('runtime-foot'),
+  debugEnabled: document.getElementById('debugEnabled'),
+  debugFoot: document.getElementById('debug-foot'),
+  btnDebug: document.getElementById('btn-debug'),
   btnReset: document.getElementById('btn-reset'),
   btnProbe: document.getElementById('btn-probe'),
   btnRestart: document.getElementById('btn-restart'),
@@ -49,6 +52,15 @@ function render(data) {
   els.rememberWindow.checked = data.startup?.rememberWindow !== false;
   els.singleInstance.checked = data.startup?.singleInstance !== false;
   els.restoreLastPage.checked = Boolean(data.startup?.restoreLastPage);
+  els.debugEnabled.checked = data.debug?.enabled === true;
+  renderDebugFoot(els.debugEnabled.checked);
+}
+
+function renderDebugFoot(enabled) {
+  els.debugFoot.textContent = enabled
+    ? '调试模式已开启，可打开控制台或按 Ctrl+Shift+D'
+    : '调试模式未开启';
+  els.btnDebug.disabled = !enabled;
 }
 
 function renderConfigMeta(result) {
@@ -111,6 +123,29 @@ els.singleInstance.addEventListener('change', () => {
 
 els.restoreLastPage.addEventListener('change', () => {
   save({ startup: { restoreLastPage: els.restoreLastPage.checked } }).catch(() => {});
+});
+
+/* ---------------- 调试 ---------------- */
+
+els.debugEnabled.addEventListener('change', async () => {
+  const enabled = els.debugEnabled.checked;
+  renderDebugFoot(enabled);
+  try {
+    await save({ debug: { enabled } });
+    setSaveState(enabled ? '调试模式已开启' : '调试模式已关闭', 'ok');
+  } catch {
+    els.debugEnabled.checked = !enabled;
+    renderDebugFoot(!enabled);
+  }
+});
+
+els.btnDebug.addEventListener('click', async () => {
+  try {
+    await window.ToolBridge.shell('app.openDebug');
+    els.debugFoot.textContent = '控制台已打开（Ctrl+Shift+D 可关闭）';
+  } catch (error) {
+    els.debugFoot.textContent = `打开失败：${error.message}`;
+  }
 });
 
 /* ---------------- 运行时 ---------------- */

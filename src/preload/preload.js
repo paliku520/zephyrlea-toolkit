@@ -45,11 +45,30 @@ contextBridge.exposeInMainWorld('toolkit', {
   /** 重启全部后端进程 */
   restartAll: () => unwrap('toolkit:restart-all'),
 
+  /** 当前各后端进程状态 */
+  processes: () => unwrap('toolkit:processes'),
+
   /** 设置（持久化在 data/setting.json，由系统服务进程读写） */
   settings: {
     get: () => unwrap('toolkit:settings-get'),
     set: (patch) => unwrap('toolkit:settings-set', { patch }),
     reset: () => unwrap('toolkit:settings-reset'),
+  },
+
+  /** 调试控制台（独立子窗口） */
+  debug: {
+    open: () => unwrap('toolkit:debug-open'),
+    toggle: () => unwrap('toolkit:debug-toggle'),
+    close: () => unwrap('toolkit:debug-close'),
+    info: () => unwrap('debug:info'),
+    pages: () => unwrap('debug:pages'),
+    history: () => unwrap('debug:history'),
+    clear: () => unwrap('debug:clear'),
+    navigate: (id) => unwrap('debug:navigate', { id }),
+    reload: () => unwrap('debug:reload'),
+    openPath: (which) => unwrap('debug:open-path', { which }),
+    copy: (text) => unwrap('debug:copy', { text }),
+    onLog: (cb) => subscribe('debug:log', cb),
   },
 
   /** 记住最后停留的页面（用于「启动时恢复上次页面」） */
@@ -66,4 +85,10 @@ contextBridge.exposeInMainWorld('toolkit', {
 
   /** 订阅：设置变化 { type: 'settings-changed' | 'appearance', payload } */
   onSettingsChanged: (cb) => subscribe('toolkit:settings-changed', cb),
+
+  /** 订阅：调试控制台发起的页面跳转 { id } */
+  onDebugNavigate: (cb) => subscribe('debug:navigate', cb),
+
+  /** 订阅：调试控制台发起的当前页重载 */
+  onDebugReload: (cb) => subscribe('debug:reload', cb),
 });

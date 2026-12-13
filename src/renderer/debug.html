@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:;"
+    />
+    <title>调试控制台</title>
+    <link rel="stylesheet" href="debug.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="bar-title">
+        <strong>调试控制台</strong>
+        <span class="bar-hint" id="meta-hint">等待数据…</span>
+      </div>
+      <div class="bar-actions">
+        <button type="button" id="btn-reload">重载当前页</button>
+        <button type="button" id="btn-restart-all">重启全部后端</button>
+        <button type="button" id="btn-clear">清屏</button>
+        <button type="button" id="btn-pause">暂停</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="levels" id="levels">
+        <button type="button" data-level="all" class="active">ALL</button>
+        <button type="button" data-level="debug">DEBUG</button>
+        <button type="button" data-level="info">INFO</button>
+        <button type="button" data-level="warn">WARN</button>
+        <button type="button" data-level="error">ERROR</button>
+      </div>
+      <input id="search" type="search" placeholder="过滤关键字…" autocomplete="off" />
+      <label class="auto"><input type="checkbox" id="autoscroll" checked /> 自动滚动</label>
+    </div>
+
+    <main class="body">
+      <section class="logs" id="logs"></section>
+
+      <aside class="side">
+        <div class="panel">
+          <h2>进程</h2>
+          <div id="procs" class="panel-body"></div>
+        </div>
+        <div class="panel">
+          <h2>路径</h2>
+          <div id="paths" class="panel-body"></div>
+        </div>
+        <div class="panel">
+          <h2>页面</h2>
+          <div id="pages" class="panel-body"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script src="debug.js"></script>
+  </body>
+</html>

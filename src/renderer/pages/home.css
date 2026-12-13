@@ -128,7 +128,3 @@
   color: var(--text-faint);
   font-size: 12.5px;
 }
-
-#runtime {
-  grid-template-columns: 132px 1fr;
-}

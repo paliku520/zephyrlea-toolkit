@@ -56,6 +56,9 @@ DEFAULTS: dict = {
         "lastPage": "home",
         "window": {"width": 1180, "height": 780, "x": None, "y": None},
     },
+    "debug": {
+        "enabled": False,
+    },
 }
 
 server = Server(SERVER_NAME, "0.1.0")
@@ -146,6 +149,15 @@ def sanitize_patch(patch: dict) -> dict:
                     geom[axis] = value
             block["window"] = geom
         clean["startup"] = block
+
+    debug = patch.get("debug")
+    if debug is not None:
+        if not isinstance(debug, dict):
+            raise RpcError("debug 必须是对象", -32602)
+        block = {}
+        if "enabled" in debug:
+            block["enabled"] = _as_bool(debug["enabled"], "debug.enabled")
+        clean["debug"] = block
 
     return clean
 

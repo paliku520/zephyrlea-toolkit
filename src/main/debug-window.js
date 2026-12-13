@@ -1,0 +1,146 @@
+'use strict';
+
+/**
+ * 调试控制台窗口。
+ *
+ * 设计：
+ *   - 独立子窗口（parent = 主窗口），关掉不影响主窗口；
+ *   - 主进程与 Python 的日志都汇到这里，主窗口不再显示任何调试信息；
+ *   - 保留最近若干行历史，窗口打开后先把历史补齐再继续追加；
+ *   - 是否允许打开由设置项 debug.enabled 控制（--dev 视为开启）。
+ */
+
+const path = require('node:path');
+const { BrowserWindow } = require('electron');
+
+const { PROJECT_ROOT } = require('./registry');
+const { onLine } = require('./logger');
+
+const HISTORY_LIMIT = 800;
+
+/** @type {BrowserWindow | null} */
+let debugWindow = null;
+const history = [];
+let theme = 'dark';
+let shuttingDown = false;
+
+/** 退出阶段停止推送，避免"Render frame was disposed"噪声 */
+function markShuttingDown() {
+  shuttingDown = true;
+}
+
+function push(entry) {
+  history.push(entry);
+  if (history.length > HISTORY_LIMIT) history.shift();
+
+  if (shuttingDown) return;
+  if (!debugWindow || debugWindow.isDestroyed()) return;
+  const contents = debugWindow.webContents;
+  if (!contents || contents.isDestroyed()) return;
+  contents.send('debug:log', entry);
+}
+
+/** 主进程日志 */
+onLine((entry) => push(entry));
+
+/** Python 的 stderr 行已经是 "[时][来源][等级] 消息" 形式，这里解析成结构化数据 */
+function pushPythonLine(toolId, line) {
+  const match = /^\[(\d{2}:\d{2}:\d{2})\]\[([^\]]+)\]\[([A-Z]+)\]\s?(.*)$/.exec(String(line));
+  if (!match) {
+    push({ time: '', level: 'info', source: `py:${toolId}`, message: String(line), toolId });
+    return;
+  }
+  push({
+    time: match[1],
+    source: match[2],
+    level: match[3].toLowerCase(),
+    message: match[4],
+    toolId,
+  });
+}
+
+function send(channel, payload) {
+  if (shuttingDown) return;
+  if (!debugWindow || debugWindow.isDestroyed()) return;
+  const contents = debugWindow.webContents;
+  if (!contents || contents.isDestroyed()) return;
+  contents.send(channel, payload);
+}
+
+function getHistory(limit = HISTORY_LIMIT) {
+  return history.slice(-limit);
+}
+
+function clearHistory() {
+  history.length = 0;
+}
+
+function isDebugOpen() {
+  return Boolean(debugWindow && !debugWindow.isDestroyed());
+}
+
+function getDebugWindow() {
+  return isDebugOpen() ? debugWindow : null;
+}
+
+function openDebugWindow({ parent = null, currentTheme = 'dark' } = {}) {
+  theme = currentTheme;
+  if (isDebugOpen()) {
+    if (debugWindow.isMinimized()) debugWindow.restore();
+    debugWindow.focus();
+    return debugWindow;
+  }
+
+  debugWindow = new BrowserWindow({
+    width: 920,
+    height: 640,
+    minWidth: 660,
+    minHeight: 420,
+    parent: parent || undefined,
+    backgroundColor: theme === 'light' ? '#ffffff' : '#0f1115',
+    title: '调试控制台',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, '..', 'preload', 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+
+  debugWindow.loadFile(path.join(PROJECT_ROOT, 'src', 'renderer', 'debug.html'));
+  debugWindow.once('ready-to-show', () => debugWindow.show());
+  debugWindow.on('closed', () => {
+    debugWindow = null;
+  });
+
+  return debugWindow;
+}
+
+function closeDebugWindow() {
+  if (isDebugOpen()) debugWindow.close();
+}
+
+function toggleDebugWindow(options) {
+  if (isDebugOpen()) {
+    closeDebugWindow();
+    return false;
+  }
+  openDebugWindow(options);
+  return true;
+}
+
+module.exports = {
+  openDebugWindow,
+  closeDebugWindow,
+  toggleDebugWindow,
+  isDebugOpen,
+  getDebugWindow,
+  getHistory,
+  clearHistory,
+  pushPythonLine,
+  send,
+  markShuttingDown,
+};

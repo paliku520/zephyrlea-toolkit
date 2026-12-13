@@ -12,6 +12,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { EventEmitter } = require('node:events');
 const { PROJECT_ROOT } = require('./registry');
 
 const LOG_DIR_ENV = 'ZEPHYR_LOG_DIR';
@@ -29,6 +30,16 @@ const threshold = LEVEL_ORDER[String(process.env[LOG_LEVEL_ENV] || 'info').toLow
 
 let currentFile = process.env[LOG_FILE_ENV] ? path.resolve(process.env[LOG_FILE_ENV]) : null;
 let stream = null; // 常驻追加流，减少反复 open/close
+
+// 调试控制台订阅用：主进程每写一行都会广播一份结构化数据
+const emitter = new EventEmitter();
+emitter.setMaxListeners(50);
+
+function onLine(callback) {
+  if (typeof callback !== 'function') return () => {};
+  emitter.on('line', callback);
+  return () => emitter.off('line', callback);
+}
 
 const pad = (value, width = 2) => String(value).padStart(width, '0');
 
@@ -91,6 +102,15 @@ function writeLine(level, source, message) {
 
   // 控制台同步输出（stderr，不干扰可能被解析的 stdout）
   process.stderr.write(block + '\n');
+
+  // 推给调试控制台（若已打开）
+  emitter.emit('line', {
+    time: timeLabel(now),
+    level,
+    source: sourceLabel,
+    message: String(message),
+    toolId: sourceLabel.startsWith('bridge:') ? sourceLabel.slice(7) : null,
+  });
 }
 
 function createLogger(source) {
@@ -119,5 +139,6 @@ module.exports = {
   getLogFile,
   getLogDir: () => LOG_DIR,
   closeLog,
+  onLine,
   LOG_FILE_ENV,
 };

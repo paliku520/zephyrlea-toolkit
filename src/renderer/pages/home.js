@@ -3,7 +3,6 @@
 const els = {
   grid: document.getElementById('grid'),
   sub: document.getElementById('hero-sub'),
-  runtime: document.getElementById('runtime'),
   btnSettings: document.getElementById('btn-settings'),
 };
 
@@ -92,42 +91,18 @@ function syncCards() {
   }
 }
 
-function renderRuntime(info) {
-  els.runtime.textContent = '';
-  const py = info.python || {};
-  const rows = [
-    ['Electron', info.electron || '—'],
-    ['Node', info.node || '—'],
-    ['平台', info.platform || '—'],
-    ['Python', py.ok === false ? `不可用（${py.error || py.command}）` : `${py.version || '?'} · ${py.source}`],
-    ['解释器', py.command || '—'],
-    ['数据目录', info.paths?.dataDir || '—'],
-    ['配置文件', info.paths?.settingFile || '—'],
-  ];
-
-  for (const [label, value] of rows) {
-    const dt = document.createElement('dt');
-    dt.textContent = label;
-    const dd = document.createElement('dd');
-    dd.textContent = value;
-    els.runtime.append(dt, dd);
-  }
-}
-
 async function load() {
   try {
-    const [tools, runtime, status] = await Promise.all([
+    const [tools, status] = await Promise.all([
       window.ToolBridge.shell('app.tools'),
-      window.ToolBridge.shell('app.runtime'),
       window.ToolBridge.shell('app.status'),
     ]);
 
     applyStatus(status.procs || []);
     renderCards(tools || []);
-    renderRuntime(runtime || {});
 
-    const py = runtime?.python;
-    els.sub.textContent = `${(tools || []).length} 个工具 · Python ${py?.version || '?'}（${py?.source || '?'}）· 点击卡片进入`;
+    const count = (tools || []).length;
+    els.sub.textContent = count ? `${count} 个工具 · 点击卡片进入` : '还没有工具';
   } catch (error) {
     els.sub.textContent = `载入失败：${error.message}`;
   }

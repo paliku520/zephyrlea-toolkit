@@ -27,6 +27,7 @@ const FALLBACK = {
     lastPage: 'home',
     window: { width: 1180, height: 780, x: null, y: null },
   },
+  debug: { enabled: false },
 };
 
 /** 启动期同步读取（文件缺失/损坏时返回空对象，由调用方回退默认值）。 */
@@ -52,6 +53,7 @@ function bootOptions() {
     restoreLastPage: Boolean(startup.restoreLastPage),
     lastPage: typeof startup.lastPage === 'string' && startup.lastPage ? startup.lastPage : 'home',
     rememberWindow: startup.rememberWindow !== false,
+    debug: Boolean((raw.debug && typeof raw.debug === 'object' ? raw.debug.enabled : false) === true),
     theme: ['dark', 'light', 'system'].includes(appearance.theme) ? appearance.theme : FALLBACK.appearance.theme,
     scale: Number.isFinite(scale) ? Math.min(1.5, Math.max(0.8, scale)) : FALLBACK.appearance.scale,
     window: {

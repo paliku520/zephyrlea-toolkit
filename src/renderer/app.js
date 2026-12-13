@@ -4,9 +4,10 @@
  * 渲染层外壳。
  *
  * 职责边界：只做「渲染 + 路由 + 转发」。
- *   - 侧边栏 / 主页数据来自主进程注册表，不在前端硬编码；
- *   - 内容区一律是 iframe（内置页面或工具页），页面内的计算全部交回 Python；
- *   - 主题由设置驱动、由外壳统一下发，页面自己不做判断。
+ *   - 侧边栏与页面内容都来自注册表，不在前端硬编码；
+ *   - 内容区一律是 iframe，页面内的计算全部交回 Python；
+ *   - 主窗口不显示任何调试信息（日志、pid、路径、版本），
+ *     这些统一放到独立的调试控制台窗口（Ctrl+Shift+D）。
  */
 
 const state = {
@@ -16,7 +17,6 @@ const state = {
   currentId: null,
   procs: new Map(), // toolId -> { state, pid }
   settings: null,
-  settingPath: null,
   theme: 'dark',
 };
 
@@ -27,12 +27,7 @@ const els = {
   frame: document.getElementById('tool-frame'),
   title: document.getElementById('tool-title'),
   desc: document.getElementById('tool-desc'),
-  runtime: document.getElementById('runtime'),
-  statusSummary: document.getElementById('status-summary'),
-  statusProcs: document.getElementById('status-procs'),
   placeholder: document.getElementById('placeholder'),
-  btnReload: document.getElementById('btn-reload'),
-  btnRestart: document.getElementById('btn-restart'),
 };
 
 /* ---------------- 侧边栏 ---------------- */
@@ -125,6 +120,11 @@ function selectPage(id) {
   window.toolkit.rememberPage(id).catch(() => {});
 }
 
+function showPlaceholder(message) {
+  els.placeholder.textContent = message;
+  els.placeholder.classList.add('show');
+}
+
 /* ---------------- 主题 ---------------- */
 
 function resolveTheme(theme) {
@@ -155,7 +155,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 
 /**
  * 暴露给页面的少量外壳能力（白名单）。
- * 只开放只读信息与导航类操作，页面无法直接触碰主进程任意接口。
+ * 只开放只读信息、设置与导航，页面无法直接触碰主进程任意接口。
  */
 const shellApi = {
   'app.tools': () => state.tools,
@@ -164,7 +164,7 @@ const shellApi = {
   'app.settings.get': () => window.toolkit.settings.get(),
   'app.settings.set': ({ patch }) => window.toolkit.settings.set(patch || {}),
   'app.settings.reset': () => window.toolkit.settings.reset(),
-  'app.restartAll': () => window.toolkit.restartAll(),
+  'app.openDebug': () => window.toolkit.debug.open(),
   'app.open': ({ id }) => {
     selectPage(id);
     return { opened: id };
@@ -180,7 +180,6 @@ window.addEventListener('message', async (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
 
-  // 页面加载完成，索要自身上下文
   if (data.type === 'toolkit:hello') {
     const entry = describeEntry(state.currentId);
     els.frame.contentWindow.postMessage(
@@ -195,7 +194,6 @@ window.addEventListener('message', async (event) => {
     return;
   }
 
-  // 页面发起 Python RPC：转发给主进程
   if (data.type === 'toolkit:rpc') {
     const { rid, method, params } = data;
     try {
@@ -215,7 +213,6 @@ window.addEventListener('message', async (event) => {
     return;
   }
 
-  // 页面请求外壳能力（白名单内）
   if (data.type === 'toolkit:shell') {
     const { rid, method, params } = data;
     const handler = shellApi[method];
@@ -238,47 +235,7 @@ window.addEventListener('message', async (event) => {
   }
 });
 
-/* ---------------- 运行时与状态 ---------------- */
-
-function renderRuntime(info) {
-  const py = info.python || {};
-  const healthy = py.ok !== false;
-  const label = healthy ? `Python ${py.version || '?'} · ${py.source}` : `Python 不可用：${py.error || py.command}`;
-
-  els.runtime.innerHTML = '';
-  const dot = document.createElement('span');
-  dot.className = 'dot ' + (healthy ? 'dot-ok' : 'dot-err');
-  const text = document.createElement('span');
-  text.textContent = label;
-  els.runtime.append(dot, text);
-  els.runtime.title = [
-    py.command || '',
-    info.paths?.settingFile ? `设置: ${info.paths.settingFile}` : '',
-    `Electron ${info.electron} · Node ${info.node} · ${info.platform}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
-
-function renderProcChips() {
-  els.statusProcs.textContent = '';
-  for (const [toolId, proc] of state.procs) {
-    const chip = document.createElement('button');
-    chip.className = 'proc-chip';
-    chip.type = 'button';
-    chip.title = `点击重启 ${toolId} 的 Python 进程`;
-
-    const dot = document.createElement('span');
-    dot.className = 'dot ' + (proc.state === 'ready' ? 'dot-ok' : proc.state === 'failed' ? 'dot-err' : 'dot-idle');
-
-    const label = document.createElement('span');
-    label.textContent = `${toolId}${proc.pid ? ' #' + proc.pid : ''}`;
-
-    chip.append(dot, label);
-    chip.addEventListener('click', () => restartEntry(toolId));
-    els.statusProcs.appendChild(chip);
-  }
-}
+/* ---------------- 进程状态（只用于导航点与主页徽标，不显示文本） ---------------- */
 
 function pushStatusToFrame() {
   els.frame.contentWindow?.postMessage(
@@ -294,30 +251,14 @@ function applyStatus(payload) {
   if (!payload || !payload.toolId) return;
   state.procs.set(payload.toolId, { state: payload.state, pid: payload.pid || null });
   updateNavDot(payload.toolId, payload.state);
-  renderProcChips();
   pushStatusToFrame();
-
-  const running = [...state.procs.values()].filter((proc) => proc.state === 'ready').length;
-  els.statusSummary.textContent = `${state.tools.length} 个工具 · ${running} 个后端进程运行中`;
-}
-
-async function restartEntry(entryId) {
-  try {
-    els.statusSummary.textContent = `正在重启 ${entryId} 的 Python 进程…`;
-    await window.toolkit.restartTool(entryId);
-    if (entryId === state.currentId) els.frame.src = els.frame.src;
-  } catch (error) {
-    els.statusSummary.textContent = `重启失败：${error.message}`;
-  }
 }
 
 /* ---------------- 设置 ---------------- */
 
 async function loadSettings() {
-  els.statusSummary.textContent = '正在读取设置（data/setting.json）…';
   const result = await window.toolkit.settings.get();
   state.settings = result.data;
-  state.settingPath = result.path;
   applyTheme(result.data.appearance?.theme || 'dark');
   return result;
 }
@@ -337,7 +278,7 @@ function subscribeSettings() {
 
 async function boot() {
   if (!window.toolkit) {
-    els.statusSummary.textContent = '预加载脚本未注入，检查 webPreferences.preload';
+    showPlaceholder('预加载脚本未注入，检查 webPreferences.preload');
     return;
   }
 
@@ -347,31 +288,31 @@ async function boot() {
     state.pages = registry.pages || [];
     state.routes = registry.routes || {};
   } catch (error) {
-    els.statusSummary.textContent = `读取注册表失败：${error.message}`;
+    showPlaceholder(`读取注册表失败：${error.message}`);
     return;
   }
 
   renderNav();
 
   if (!Object.keys(state.routes).length) {
-    els.placeholder.classList.add('show');
-    els.title.textContent = '空注册表';
-    els.desc.textContent = '在 src/main/registry.js 中追加条目';
+    showPlaceholder('注册表为空，在 src/main/registry.js 中追加条目');
     return;
   }
 
   window.toolkit.onStatus(applyStatus);
-  window.toolkit.onLog((payload) => {
-    if (!payload) return;
-    // Python 日志本身已带 [时间][来源][等级]，这里只做截断
-    els.statusSummary.textContent = String(payload.line || '').slice(0, 170);
-  });
   window.toolkit.onNotification((payload) => {
     if (!payload || payload.toolId !== state.currentId) return;
     els.frame.contentWindow?.postMessage(
       { type: 'toolkit:notification', method: payload.method, params: payload.params },
       '*',
     );
+  });
+  // 调试控制台发来的导航 / 重载指令
+  window.toolkit.onDebugNavigate((payload) => {
+    if (payload && payload.id) selectPage(payload.id);
+  });
+  window.toolkit.onDebugReload(() => {
+    els.frame.src = els.frame.src;
   });
   subscribeSettings();
 
@@ -382,7 +323,7 @@ async function boot() {
       startId = loaded.data.startup.lastPage;
     }
   } catch (error) {
-    els.statusSummary.textContent = `设置读取失败，使用默认外观：${error.message}`;
+    console.error('[shell] 设置读取失败，使用默认外观', error);
   }
 
   if (!state.routes[startId]) {
@@ -390,24 +331,8 @@ async function boot() {
   }
   if (startId) selectPage(startId);
 
-  try {
-    renderRuntime(await window.toolkit.runtime());
-  } catch (error) {
-    els.runtime.textContent = `运行时检测失败：${error.message}`;
-  }
-
-  els.statusSummary.textContent = `${state.tools.length} 个工具 · 设置已加载`;
-
   // 供自动化（截图/冒烟）判断"启动流程已结束，路由已确定"
   document.documentElement.dataset.booted = '1';
 }
-
-els.btnReload.addEventListener('click', () => {
-  els.frame.src = els.frame.src;
-});
-
-els.btnRestart.addEventListener('click', () => {
-  if (state.currentId) restartEntry(state.currentId);
-});
 
 boot();
