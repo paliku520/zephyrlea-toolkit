@@ -76,6 +76,9 @@ function renderNav() {
   for (const page of primary) els.pageNavTop.appendChild(makeNavButton(page));
   for (const tool of state.tools) els.toolNav.appendChild(makeNavButton(tool, { withDot: state.debug }));
   for (const page of footer) els.pageNavBottom.appendChild(makeNavButton(page));
+
+  // 新建的圆点默认是灰的，要把已知状态补上（否则「先跑进程、后开调试」全是灰点）
+  paintAllDots();
 }
 
 /** 调试模式切换：状态点只在调试模式下出现，切完重绘导航保留高亮 */
@@ -88,6 +91,9 @@ function applyDebugMode(enabled) {
   if (state.currentId) highlightNav(state.currentId);
 
   els.frame.contentWindow?.postMessage({ type: 'toolkit:debug-mode', enabled: next }, '*');
+
+  // 开启时才需要状态点：顺手和主进程对一次账，补上订阅之前就启动的进程
+  if (next) refreshProcStates();
 }
 
 function highlightNav(id) {
@@ -104,6 +110,28 @@ function updateNavDot(entryId, procState) {
   dot.className = 'nav-dot';
   if (procState === 'ready') dot.classList.add('running');
   if (procState === 'failed') dot.classList.add('failed');
+}
+
+/** 按已记录的状态重画所有点：导航重建（如刚开启调试模式）后必须补这一步。 */
+function paintAllDots() {
+  for (const [toolId, proc] of state.procs) updateNavDot(toolId, proc.state);
+}
+
+/**
+ * 从主进程拉一次进程现状，补齐「状态事件早于订阅」的缺口。
+ * 调试模式开启时调一次，保证已有的子进程立刻显示成运行中。
+ */
+async function refreshProcStates() {
+  try {
+    const result = await window.toolkit.processes();
+    for (const item of result.processes || []) {
+      state.procs.set(item.toolId, { state: item.state, pid: item.pid || null });
+    }
+    paintAllDots();
+    pushStatusToFrame();
+  } catch (error) {
+    console.warn('[shell] 读取进程状态失败', error);
+  }
 }
 
 /* ---------------- 路由 ---------------- */
@@ -328,6 +356,7 @@ async function boot() {
   }
 
   window.toolkit.onStatus(applyStatus);
+  refreshProcStates();
   window.toolkit.onNotification((payload) => {
     if (!payload || payload.toolId !== state.currentId) return;
     els.frame.contentWindow?.postMessage(
