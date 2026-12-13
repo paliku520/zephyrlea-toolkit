@@ -21,11 +21,12 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
 }
 
 .ui-select-trigger:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
 }
 
 .ui-select.is-open .ui-select-trigger,
@@ -52,7 +53,7 @@
   width: 12px;
   height: 12px;
   color: var(--text-dim);
-  transition: transform 0.16s ease, color 0.14s ease;
+  transition: transform var(--dur) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .ui-select.is-open .ui-select-arrow {
@@ -83,17 +84,32 @@
   margin: 0;
   padding: 4px;
   list-style: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 9px;
   background: var(--bg-elev);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--line-hi);
   overflow-y: auto;
   outline: none;
+  /* 弹层每次打开都重建，所以这段入场动画天然只播一次 */
+  transform-origin: top center;
+  animation: select-menu-in 150ms var(--ease-out) backwards;
 }
 
 .ui-select-menu.flip {
   top: auto;
   bottom: calc(100% + 5px);
+  transform-origin: bottom center;
+}
+
+@keyframes select-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .ui-select-option {
@@ -102,6 +118,7 @@
   color: var(--text-dim);
   white-space: nowrap;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .ui-select-option.is-active {

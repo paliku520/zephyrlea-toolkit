@@ -15,7 +15,7 @@ const { BrowserWindow } = require('electron');
 
 const { PROJECT_ROOT } = require('./registry');
 const { onLine } = require('./logger');
-const { attachWindowChrome } = require('./window-chrome');
+const { attachWindowChrome, onAlwaysOnTopChange } = require('./window-chrome');
 
 const HISTORY_LIMIT = 800;
 
@@ -24,6 +24,16 @@ let debugWindow = null;
 const history = [];
 let theme = 'dark';
 let shuttingDown = false;
+
+/**
+ * 置顶是会话级状态：不写 setting.json，但关掉控制台再打开要保持（同一进程内记住）。
+ * 默认不置顶，由标题栏的图钉按钮切换。
+ */
+let alwaysOnTop = false;
+
+onAlwaysOnTopChange((win, onTop) => {
+  if (win === debugWindow) alwaysOnTop = onTop;
+});
 
 /** 退出阶段停止推送，避免"Render frame was disposed"噪声 */
 function markShuttingDown() {
@@ -101,6 +111,8 @@ function openDebugWindow({ parent = null, currentTheme = 'dark' } = {}) {
     backgroundColor: theme === 'light' ? '#ffffff' : '#0f1115',
     icon: path.join(PROJECT_ROOT, 'assets', 'iron-origin.ico'),
     title: '调试控制台',
+    // 会话内记忆：上次置顶了，重新打开也保持置顶（默认不置顶）
+    alwaysOnTop,
     autoHideMenuBar: true,
     show: false,
     // 与主窗口一致：自绘标题栏

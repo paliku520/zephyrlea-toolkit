@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('toolkit', {
     toggleMaximize: () => unwrap('window:toggle-maximize'),
     close: () => unwrap('window:close'),
     state: () => unwrap('window:state'),
+    /** 置顶开关（只有调试控制台的标题栏有这枚按钮） */
+    toggleAlwaysOnTop: () => unwrap('window:toggle-always-on-top'),
     onMaximizeChange: (cb) => subscribe('window:maximized-changed', cb),
   },
 

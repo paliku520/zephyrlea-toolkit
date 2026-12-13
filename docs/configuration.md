@@ -43,6 +43,7 @@
 | 部件 | 做法 | 位置 |
 | --- | --- | --- |
 | 标题栏 | 窗口 `frame: false`，单行 40px：左边页面标题 + 描述（`标题 · 描述`），右边自绘三枚系统按钮 + 打开调试控制台 | `src/main/window-chrome.js` + `src/renderer/window-titlebar.js` |
+| 置顶图钉 | 只出现在调试控制台，切换窗口置顶（`normal` 级别），置顶时整枚按钮高亮 | `src/main/window-chrome.js` + `debug.html` |
 | 滚动条 | 轨道透明，滑块常驻半透明；滚动时加亮加宽，停下 0.9s 后淡回 | `app.css` / `tool-base.css` / `debug.css` |
 | 下拉框 | 按钮 + 绝对定位弹层，支持方向键、Enter、Esc、点击外部关闭，空间不足时向上翻转 | `src/renderer/ui-select.js` / `.css` |
 
@@ -52,6 +53,9 @@
   `Win` + 方向键都能用，不需要自己写鼠标跟随；关闭按钮仍是正常的关窗流程。
 - **打开调试控制台**按钮在窗口按钮左边：调试模式默认关闭，点它会先自动开启本次会话的调试
   模式再打开控制台，等同于 `Ctrl+Shift+D`，不用先去设置页。
+- **置顶**是会话级状态、默认关闭、不写 `setting.json`：关掉控制台再打开会保持同一进程内的
+  选择，重启应用后回到不置顶。级别为 `normal`——浮在普通窗口之上，但不至于压住全屏应用；
+  需要更强的置顶改 `window-chrome.js` 里的 `setAlwaysOnTop(next, 'screen-saver')` 即可。
 - **应用图标**：窗口/任务栏用 `assets/iron-origin.ico`（16/24/32/48/64 走 BMP 条目，
   128/256 走 PNG 条目，共 7 档），侧边栏品牌区仍用源图 `assets/iron-origin.jpg`。
   换了源图后执行 `npm run icon:build` 重新生成 ico 即可。

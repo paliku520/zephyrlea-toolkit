@@ -348,6 +348,10 @@ async function boot() {
     if (brandVersion) brandVersion.textContent = `v${state.version}`;
   }
 
+  // 侧栏入场的交错动画只在首次渲染时播一次：之后（如切换调试模式）重绘菜单不再重播
+  document.documentElement.classList.add('shell-enter');
+  window.setTimeout(() => document.documentElement.classList.remove('shell-enter'), 1400);
+
   renderNav();
 
   if (!Object.keys(state.routes).length) {

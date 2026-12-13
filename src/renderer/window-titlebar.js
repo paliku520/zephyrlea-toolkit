@@ -17,12 +17,22 @@
     if (!box || !api) return;
 
     const maxButton = box.querySelector('[data-win="maximize"]');
+    const pinButton = box.querySelector('[data-win="pin"]');
 
     const paintMaximized = (maximized) => {
       if (!maxButton) return;
       maxButton.classList.toggle('is-maximized', Boolean(maximized));
       maxButton.title = maximized ? '还原' : '最大化';
       maxButton.setAttribute('aria-label', maxButton.title);
+    };
+
+    /** 图钉：只有调试控制台有这个按钮，主窗口没有就是空操作 */
+    const paintPinned = (onTop) => {
+      if (!pinButton) return;
+      pinButton.classList.toggle('is-active', Boolean(onTop));
+      pinButton.title = onTop ? '取消置顶' : '置顶窗口';
+      pinButton.setAttribute('aria-label', pinButton.title);
+      pinButton.setAttribute('aria-pressed', onTop ? 'true' : 'false');
     };
 
     box.addEventListener('click', (event) => {
@@ -36,14 +46,22 @@
         api.toggleMaximize()
           .then((result) => paintMaximized(result && result.maximized))
           .catch(() => {});
+      } else if (action === 'pin') {
+        api.toggleAlwaysOnTop()
+          .then((result) => paintPinned(result && result.onTop))
+          .catch(() => {});
       } else if (action === 'close') {
         api.close().catch(() => {});
       }
     });
 
     api.onMaximizeChange((payload) => paintMaximized(payload && payload.maximized));
+    // 状态一次性拉齐：最大化图标 + 置顶按钮（会话内记住的置顶要画成按下态）
     api.state()
-      .then((info) => paintMaximized(info && info.maximized))
+      .then((info) => {
+        paintMaximized(info && info.maximized);
+        paintPinned(info && info.alwaysOnTop);
+      })
       .catch(() => {});
   }
 

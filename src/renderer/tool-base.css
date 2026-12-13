@@ -4,34 +4,58 @@
   --bg: #0f1115;
   --bg-elev: #161a21;
   --bg-elev-2: #1c222c;
-  --border: #252c37;
+  --bg-hover: #232b39;
+
+  /* 线条三级：常规分隔 / 结构主干 / 面板顶部内高光（与外壳 app.css 保持一致） */
+  --border: #2e3745;
+  --border-soft: #232a35;
+  --border-strong: #3b4657;
+  --line-hi: rgba(255, 255, 255, 0.06);
+
   --text: #e6eaf0;
   --text-dim: #8b95a5;
   --text-faint: #5d6675;
   --accent: #4a9eff;
   --accent-soft: rgba(74, 158, 255, 0.14);
+  --accent-line: rgba(74, 158, 255, 0.42);
   --code-bg: #10141a;
   --code-fg: #cfe4ff;
   --ok: #3fb950;
   --warn: #d29922;
   --err: #f85149;
+
+  --shadow-card: 0 1px 2px rgba(4, 8, 14, 0.4), 0 10px 24px -14px rgba(4, 8, 14, 0.8);
+  --shadow-lift: 0 2px 6px rgba(4, 8, 14, 0.45), 0 18px 36px -16px rgba(4, 8, 14, 0.85);
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 380ms;
 }
 
 [data-theme="light"] {
   --bg: #f4f5f7;
   --bg-elev: #ffffff;
   --bg-elev-2: #eff2f6;
-  --border: #dde2ea;
+  --bg-hover: #e6ebf3;
+  --border: #d3dae4;
+  --border-soft: #e6ebf2;
+  --border-strong: #c2cad7;
+  --line-hi: rgba(255, 255, 255, 0.9);
   --text: #1c2330;
   --text-dim: #5c6675;
   --text-faint: #8b94a4;
   --accent: #2563eb;
   --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-line: rgba(37, 99, 235, 0.38);
   --code-bg: #f3f5f9;
   --code-fg: #10437e;
   --ok: #1a7f37;
   --warn: #9a6700;
   --err: #cf222e;
+  --shadow-card: 0 1px 2px rgba(23, 33, 48, 0.06), 0 8px 20px -14px rgba(23, 33, 48, 0.28);
+  --shadow-lift: 0 2px 6px rgba(23, 33, 48, 0.08), 0 16px 30px -14px rgba(23, 33, 48, 0.3);
 }
 
 * {
@@ -67,12 +91,39 @@ h1 {
   color: var(--text-dim);
 }
 
+/* 页面内容入场的统一动效：淡入 + 上浮，各页面用 backwards 填充，结束后交还样式给 hover */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .card {
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 16px 18px;
   margin-bottom: 14px;
+  /* 接触阴影 + 顶部 1px 内高光：深色底上卡片的边线更清晰 */
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--line-hi);
+  animation: rise-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+.card:nth-of-type(2) {
+  animation-delay: 70ms;
+}
+
+.card:nth-of-type(3) {
+  animation-delay: 140ms;
+}
+
+.card:nth-of-type(n + 4) {
+  animation-delay: 200ms;
 }
 
 .card h2 {
@@ -108,12 +159,18 @@ textarea {
   color: var(--text);
   font: inherit;
   outline: none;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+}
+
+input[type="text"]:hover,
+textarea:hover {
+  border-color: var(--border-strong);
 }
 
 input[type="text"]:focus,
 textarea:focus {
-  border-color: rgba(74, 158, 255, 0.55);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
@@ -128,24 +185,41 @@ textarea {
 button.primary {
   flex: none;
   padding: 8px 16px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
 
 button.primary:hover {
   background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
+  box-shadow: 0 6px 16px -8px rgba(74, 158, 255, 0.9);
+  transform: translateY(-1px);
+}
+
+button.primary:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: none;
+}
+
+button.primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 button.primary:disabled {
   opacity: 0.55;
   cursor: progress;
+  transform: none;
+  box-shadow: none;
 }
 
 .output {
@@ -155,6 +229,7 @@ button.primary:disabled {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--code-bg);
+  box-shadow: inset 0 1px 0 var(--line-hi);
   color: var(--code-fg);
   font-family: "Cascadia Code", "Consolas", "Microsoft YaHei Mono", monospace;
   font-size: 13px;
@@ -246,4 +321,17 @@ html[data-scrolling="1"]::-webkit-scrollbar-thumb {
 [data-theme="light"][data-scrolling="1"] ::-webkit-scrollbar-thumb,
 [data-theme="light"][data-scrolling="1"]::-webkit-scrollbar-thumb {
   background-color: rgba(60, 76, 96, 0.48);
+}
+
+/* ---------------- 无障碍：尊重系统的「减少动态效果」 ---------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

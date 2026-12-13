@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * 自绘标题栏支撑：窗口最小化 / 最大化 / 关闭，以及最大化状态回传。
+ * 自绘标题栏支撑：窗口最小化 / 最大化 / 关闭 / 置顶，以及最大化状态回传。
  *
  * 窗口都是 frameless（frame: false），系统标题栏不存在，三枚按钮由渲染层画。
  * Windows 上 thickFrame 默认开启，所以拖动边缘仍可缩放、系统阴影与贴边吸附都还在。
@@ -16,6 +16,28 @@ const { createLogger } = require('./logger');
 const log = createLogger('window');
 
 let registered = false;
+
+/**
+ * 置顶状态变化的订阅者（目前只有调试控制台用它做会话内记忆）。
+ * 置顶是窗口自身状态，主进程这边不落盘，谁需要谁订阅。
+ */
+const topWatchers = new Set();
+
+function onAlwaysOnTopChange(callback) {
+  if (typeof callback !== 'function') return () => {};
+  topWatchers.add(callback);
+  return () => topWatchers.delete(callback);
+}
+
+function emitAlwaysOnTopChange(win, onTop) {
+  for (const callback of topWatchers) {
+    try {
+      callback(win, onTop);
+    } catch (error) {
+      log.warn(`置顶状态回调异常: ${error?.message || error}`);
+    }
+  }
+}
 
 const ok = (result) => ({ ok: true, result });
 const fail = (error) => ({
@@ -98,8 +120,27 @@ function registerWindowChromeIpc() {
   ipcMain.handle('window:state', (event) => {
     const win = windowOf(event);
     if (!win || win.isDestroyed()) return fail({ message: '窗口不可用', code: 'ENOWINDOW' });
-    return ok({ maximized: win.isMaximized(), fullScreen: win.isFullScreen() });
+    return ok({
+      maximized: win.isMaximized(),
+      fullScreen: win.isFullScreen(),
+      alwaysOnTop: win.isAlwaysOnTop(),
+    });
+  });
+
+  /**
+   * 置顶开关：normal 级别浮在普通窗口之上，全屏应用仍可盖住它。
+   * 只有带图钉按钮的窗口（调试控制台）会调用，状态由渲染层自己画。
+   */
+  ipcMain.handle('window:toggle-always-on-top', (event) => {
+    const win = windowOf(event);
+    if (!win || win.isDestroyed()) return fail({ message: '窗口不可用', code: 'ENOWINDOW' });
+
+    const next = !win.isAlwaysOnTop();
+    win.setAlwaysOnTop(next, 'normal');
+    log.info(`窗口置顶${next ? '开启' : '关闭'}: ${win.getTitle()}`);
+    emitAlwaysOnTopChange(win, next);
+    return ok({ onTop: next });
   });
 }
 
-module.exports = { attachWindowChrome, registerWindowChromeIpc };
+module.exports = { attachWindowChrome, registerWindowChromeIpc, onAlwaysOnTopChange };
