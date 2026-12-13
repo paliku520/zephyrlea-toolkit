@@ -14,6 +14,7 @@
 const { spawn } = require('node:child_process');
 const readline = require('node:readline');
 const { EventEmitter } = require('node:events');
+const { getLogFile, createLogger } = require('./logger');
 
 const DEFAULT_TIMEOUT = 20000;
 
@@ -42,6 +43,8 @@ class PythonBridge extends EventEmitter {
     this.stderrTail = [];
     this.info = null;
     this.starting = null;
+    this.disposing = false;
+    this.log = createLogger(`bridge:${toolId}`);
   }
 
   /**
@@ -66,11 +69,15 @@ class PythonBridge extends EventEmitter {
         this.info = info;
         this._setState('ready');
         this.starting = null;
+        this.log.info(
+          `握手成功 pid=${info.pid ?? '?'} 版本=${info.python ?? '?'} 方法=${(info.methods || []).join(',')}`,
+        );
         return info;
       })
       .catch((error) => {
         this._setState('failed');
         this.starting = null;
+        this.log.error(`启动失败: ${error.message}`);
         throw error;
       });
 
@@ -94,6 +101,8 @@ class PythonBridge extends EventEmitter {
         fn(value);
       };
 
+      this.log.info(`启动 Python 进程: ${this.interpreter.command} ${this.scriptPath}`);
+
       const child = spawn(
         this.interpreter.command,
         [...this.interpreter.args, this.scriptPath],
@@ -105,6 +114,9 @@ class PythonBridge extends EventEmitter {
             PYTHONIOENCODING: 'utf-8',
             PYTHONUNBUFFERED: '1',
             PYTHONDONTWRITEBYTECODE: '1',
+            // 与主进程共用同一份日志文件；工具名用于行首来源标签
+            ZEPHYR_LOG_FILE: getLogFile(),
+            ZEPHYR_TOOL_ID: this.toolId,
           },
           stdio: ['pipe', 'pipe', 'pipe'],
           windowsHide: true,
@@ -123,6 +135,10 @@ class PythonBridge extends EventEmitter {
 
       child.on('exit', (code, signal) => {
         const tail = this.stderrTail.slice(-12).join('\n');
+        const note = `进程退出 code=${code} signal=${signal}`;
+        if (this.disposing) this.log.info(note);
+        else this.log.warn(`${note}${tail ? '\n' + tail : ''}`);
+
         this._failPending(
           new RpcError(
             `工具 ${this.toolId} 的 Python 进程已退出（code=${code}, signal=${signal}）${tail ? '\n' + tail : ''}`,
@@ -196,6 +212,7 @@ class PythonBridge extends EventEmitter {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
+        this.log.error(`调用 ${method} 超时（${timeout}ms）`);
         reject(new RpcError(`调用 ${method} 超时（${timeout}ms）`, 'ETIMEOUT'));
       }, timeout);
 
@@ -232,6 +249,7 @@ class PythonBridge extends EventEmitter {
   async dispose({ graceMs = 800 } = {}) {
     const child = this.child;
     if (!child) return;
+    this.disposing = true;
 
     this.notify('shutdown');
     const exited = new Promise((resolve) => child.once('exit', resolve));
@@ -252,6 +270,7 @@ class PythonBridge extends EventEmitter {
   /** 同步强杀（用于 app will-quit，不能等异步）。 */
   killSync() {
     if (!this.child) return;
+    this.disposing = true;
     try {
       this.child.kill();
     } catch {

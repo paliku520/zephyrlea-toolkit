@@ -26,6 +26,8 @@ import sys
 import traceback
 from typing import Any, Callable
 
+from logger import setup_logger
+
 PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
@@ -43,9 +45,19 @@ class RpcError(Exception):
         self.data = data
 
 
+_LOGGER: Any = None
+
+
 def log(*args: Any) -> None:
-    """日志走 stderr，绝不污染 stdout 协议流。"""
-    print("[py]", *args, file=sys.stderr, flush=True)
+    """模块级日志兜底（来源标记为 py:rpc）。
+
+    正常路径下 Server 会用自己的 logger（来源 py:<工具名>），
+    这里仅为兼容工具脚本里的临时调用。
+    """
+    global _LOGGER
+    if _LOGGER is None:
+        _LOGGER = setup_logger("py:rpc")
+    _LOGGER.info(" ".join(str(arg) for arg in args))
 
 
 def _error(req_id: Any, code: int, message: str, data: Any = None) -> dict:
@@ -67,6 +79,9 @@ class Server:
         self.version = version
         self._methods: dict[str, Callable[[dict[str, Any]], Any]] = {}
         self._stopping = False
+
+        # 来源标签 py:<工具名>，与主进程的 main / bridge:<id> 一起写同一份文件
+        self.log = setup_logger(f"py:{name}")
 
         # 内置方法，所有工具自动具备
         self._methods["initialize"] = self._initialize
@@ -108,7 +123,10 @@ class Server:
     # -------------------------------------------------------------- 主循环
 
     def serve_forever(self) -> int:
-        log(f"{self.name} v{self.version} 就绪 (pid={os.getpid()})，等待请求…")
+        self.log.info(
+            f"{self.name} v{self.version} 就绪 pid={os.getpid()} "
+            f"python={sys.version.split()[0]} 日志={getattr(self.log, 'log_path', '?')}"
+        )
         stdin = sys.stdin.buffer
         stdout = sys.stdout.buffer
 
@@ -127,9 +145,11 @@ class Server:
                 if self._stopping:
                     break
         except KeyboardInterrupt:
-            pass
+            self.log.warning("收到 Ctrl+C，准备退出")
+        except Exception:
+            self.log.exception("主循环异常退出")
 
-        log(f"{self.name} 已退出")
+        self.log.info(f"{self.name} 已退出")
         return 0
 
     # -------------------------------------------------------------- 分发
@@ -172,12 +192,12 @@ class Server:
         try:
             result = handler(params)
         except RpcError as exc:
-            log(f"{method_name} 业务异常: {exc.message}")
+            self.log.warning(f"{method_name} 业务异常: {exc.message}")
             if is_notification:
                 return None
             return _error(req_id, exc.code, exc.message, exc.data)
         except Exception:
-            log(f"{method_name} 未捕获异常:\n{traceback.format_exc()}")
+            self.log.error(f"{method_name} 未捕获异常\n{traceback.format_exc()}")
             if is_notification:
                 return None
             return _error(

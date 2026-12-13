@@ -11,6 +11,9 @@
 const { ipcMain } = require('electron');
 const { publicToolList, getTool } = require('./registry');
 const { probeVersion } = require('./python-config');
+const { createLogger } = require('./logger');
+
+const log = createLogger('ipc');
 
 function registerIpc({ manager, getWindow, devMode }) {
   ipcMain.handle('toolkit:list-tools', () => ({
@@ -50,6 +53,7 @@ function registerIpc({ manager, getWindow, devMode }) {
       const result = await manager.invoke(toolId, method, params || {});
       return { ok: true, result };
     } catch (error) {
+      log.warn(`调用失败 ${toolId}.${method}: ${error.message || error}`);
       return {
         ok: false,
         error: { message: error.message || String(error), code: error.code || null },
@@ -75,6 +79,7 @@ function registerIpc({ manager, getWindow, devMode }) {
   ipcMain.handle('toolkit:restart-tool', async (_event, payload) => {
     const { toolId } = payload || {};
     const bridge = manager.bridges.get(toolId);
+    log.info(`收到重启请求: ${toolId}`);
     if (bridge) await bridge.dispose({ graceMs: 200 });
     manager.bridges.delete(toolId);
     try {

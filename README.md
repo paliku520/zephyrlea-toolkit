@@ -9,6 +9,17 @@
 
 ## 快速开始
 
+Windows 上直接双击 `start.bat`（会自检依赖、清掉宿主环境注入的 `ELECTRON_RUN_AS_NODE`、按需加 safe 参数）。
+
+```bat
+start.bat                        :: safe 模式启动（默认）
+start.bat normal                 :: 不加额外 Chromium 参数
+start.bat dev                    :: safe + DevTools
+start.bat safe --self-test       :: 透传额外参数给 electron
+```
+
+也可以在终端里手动执行：
+
 ```bash
 npm install                     # 安装 Electron 31
 py -3.14 -m venv .venv          # 用 Python 3.14 建虚拟环境（也可用 3.13）
@@ -31,6 +42,7 @@ npm start                       # 启动应用
 
 ```
 zephyrlea-toolkit/
+├── start.bat                  # ★ Windows 一键启动（CRLF，见 .gitattributes）
 ├── src/
 │   ├── main/                  # Electron 主进程
 │   │   ├── index.js           # 入口：窗口、启动流程、退出清理
@@ -38,6 +50,7 @@ zephyrlea-toolkit/
 │   │   ├── python-config.js   # Python 解释器解析（env → .venv → 系统）
 │   │   ├── python-bridge.js   # 单个工具子进程的 JSON-RPC 客户端
 │   │   ├── tool-manager.js    # 多工具进程池与生命周期
+│   │   ├── logger.js          # 主进程日志（写共享文件，来源 main/bridge/ipc）
 │   │   └── ipc.js             # IPC 通道（信封式返回）
 │   ├── preload/preload.js     # contextBridge 暴露 window.toolkit
 │   └── renderer/
@@ -48,6 +61,7 @@ zephyrlea-toolkit/
 │       └── tool-bridge.js     # 工具页里的 window.ToolBridge
 ├── python/
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座
+│   ├── logger.py              # ★ 可复用日志初始化（文件 + 控制台）
 │   ├── requirements.txt
 │   └── tools/                 # 每个工具一个后端脚本
 │       ├── hello_world.py
@@ -57,6 +71,7 @@ zephyrlea-toolkit/
 │   ├── hello-world/
 │   ├── system-info/
 │   └── text-stats/
+├── logs/                      # 运行日志（已 gitignore）
 └── scripts/selftest.js        # 协议自检
 ```
 
@@ -103,6 +118,56 @@ Python 工具进程 (python/tools/*.py) → 计算
 - 工具之间状态隔离，单个进程崩溃不影响其他工具（状态栏可点击 chip 重启）
 - 应用退出时 `will-quit` 同步 kill，避免 Windows 上残留孤儿进程
 - 解释器查找顺序：`ZEPHYR_PYTHON` 环境变量 → 项目 `.venv` → 系统 `python`
+
+## 日志
+
+**一次启动 = 一个文件**：`logs/app-YYYYMMDD-HHMMSS.log`。文件名由主进程启动瞬间决定，通过 `ZEPHYR_LOG_FILE` 环境变量下发给每个 Python 工具进程，因此主进程与所有工具写同一份文件，历史日志不会被覆盖（同一秒内重复启动会自动加 `-1` 序号）。
+
+每行格式统一为 `[时:分:秒][来源][等级] 消息`（日期由文件名承担），一眼看出是哪一层写的：
+
+```
+[11:14:00][main][INFO] 启动 Electron 31.7.7 · Node 20.18.0 · win32/x64
+[11:14:01][bridge:hello-world][INFO] 启动 Python 进程: ...\.venv\Scripts\python.exe ...\hello_world.py
+[11:14:01][py:hello-world][INFO] hello-world v0.1.0 就绪 pid=20396 python=3.14.7
+[11:14:01][bridge:hello-world][WARN] 进程退出 code=null signal=SIGTERM
+```
+
+| 来源 | 含义 |
+| --- | --- |
+| `main` | Electron 主进程（启动、退出、自检、截图） |
+| `bridge:<tool-id>` | 主进程侧的工具进程管理：拉起、握手、退出、超时 |
+| `py:<tool-id>` | Python 工具进程 |
+| `py:rpc` | RPC 基座的兜底日志 |
+| `ipc` | IPC 通道异常 |
+
+其它约定：
+
+- 默认**同时写文件与控制台**。控制台走 stderr，绝不污染 stdout 的 JSON-RPC 协议流；在真终端里级别带颜色，被 Electron 接管时自动关闭颜色以免日志里出现转义码。
+- 多行内容（如 traceback）续行自动缩进对齐，读起来不会散架。
+- 日志目录自动创建；`logs/` 已加入 `.gitignore`。
+- `ZEPHYR_LOG_LEVEL=DEBUG|INFO|WARNING|ERROR` 调级别，`NO_COLOR=1` 关颜色，`ZEPHYR_LOG_DIR` 换目录。
+
+工具里直接用 `Server` 自带的 logger（`__init__` 已初始化）：
+
+```python
+@server.method("my.run")
+def run(params: dict) -> dict:
+    server.log.info("开始处理，输入长度=%d", len(str(params)))
+    return {"ok": True}
+```
+
+独立脚本或非 `Server` 场景：
+
+```python
+from logger import setup_logger
+
+log = setup_logger("py:my-script")   # 没有 ZEPHYR_LOG_FILE 时自建时间戳文件
+log.warning("降级：缺少 psutil")
+try:
+    ...
+except Exception:
+    log.exception("处理失败")        # 自动附带 traceback
+```
 
 ## 新增一个工具
 

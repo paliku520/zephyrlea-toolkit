@@ -16,6 +16,7 @@ desktop.ini
 .cache/
 tmp/
 .tmp/
+logs/
 
 # ---------- 环境变量 / 密钥（务必不要提交） ----------
 .env

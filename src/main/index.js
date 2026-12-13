@@ -8,6 +8,9 @@ const { PROJECT_ROOT, validateRegistry } = require('./registry');
 const { resolvePython } = require('./python-config');
 const { ToolManager } = require('./tool-manager');
 const { registerIpc } = require('./ipc');
+const { createLogger, getLogFile, closeLog } = require('./logger');
+
+const log = createLogger('main');
 
 const isDev = process.argv.includes('--dev');
 const isSelfTest = process.argv.includes('--self-test');
@@ -68,10 +71,14 @@ function createWindow() {
 }
 
 function bootstrap() {
+  log.info(`启动 Electron ${process.versions.electron} · Node ${process.versions.node} · ${process.platform}/${process.arch}`);
+  log.info(`Python 解释器: ${interpreter.command}（来源=${interpreter.source}）`);
+  log.info(`本次日志文件: ${getLogFile()}`);
+
   const problems = validateRegistry();
   if (problems.length) {
-    console.warn('[registry] 注册表自检发现问题：');
-    for (const line of problems) console.warn('  - ' + line);
+    log.warn(`注册表自检发现 ${problems.length} 个问题`);
+    for (const line of problems) log.warn('  - ' + line);
   }
 
   registerIpc({ manager, getWindow: () => mainWindow, devMode: isDev });
@@ -81,18 +88,23 @@ function bootstrap() {
   console.log(
     `[main] Electron ${process.versions.electron} · Node ${process.versions.node} · Python(${interpreter.source}) ${interpreter.command}`,
   );
+  console.log(`[main] 日志: ${getLogFile()}`);
 
   if (isSelfTest) {
     win.webContents.once('did-finish-load', async () => {
       try {
         const result = await manager.invoke('hello-world', 'hello.greet', { name: 'self-test' });
+        log.info(`自检通过: ${result && result.message}`);
         console.log('[self-test] python ok:', result && result.message);
         console.log('[self-test] PASS');
         manager.killAllSync();
+        closeLog();
         app.exit(0);
       } catch (error) {
+        log.error(`自检失败: ${error && error.message ? error.message : error}`);
         console.error('[self-test] FAIL:', error && error.message ? error.message : error);
         manager.killAllSync();
+        closeLog();
         app.exit(1);
       }
     });
@@ -112,12 +124,16 @@ function bootstrap() {
         const target = path.resolve(screenshotPath);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, image.toPNG());
+        log.info(`截图已保存: ${target}`);
         console.log('[screenshot] saved:', target);
         manager.killAllSync();
+        closeLog();
         app.exit(0);
       } catch (error) {
+        log.error(`截图失败: ${error}`);
         console.error('[screenshot] FAIL:', error);
         manager.killAllSync();
+        closeLog();
         app.exit(1);
       }
     });
@@ -136,5 +152,7 @@ app.on('window-all-closed', () => {
 
 // 退出前同步强杀 Python 子进程，避免 Windows 上残留孤儿进程
 app.on('will-quit', () => {
+  log.info('应用退出');
   manager.killAllSync();
+  closeLog();
 });
