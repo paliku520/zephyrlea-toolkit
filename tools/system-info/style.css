@@ -1,0 +1,18 @@
+.toolbar {
+  margin-bottom: 14px;
+}
+
+#stamp {
+  margin: 0;
+}
+
+#sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+#sections .card {
+  margin-bottom: 0;
+}

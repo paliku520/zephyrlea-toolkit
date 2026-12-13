@@ -1,0 +1,23 @@
+{
+  "name": "zephyrlea-toolkit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ZephyrLea Toolkit — 基于 Electron + Python 的模块化桌面工具集",
+  "author": "paliku520(ZephyrLea)",
+  "license": "MIT",
+  "main": "src/main/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "start:safe": "electron --no-sandbox --disable-gpu .",
+    "selftest": "node scripts/selftest.js",
+    "smoke": "electron --no-sandbox --disable-gpu . --self-test",
+    "screenshot": "electron --no-sandbox --disable-gpu . --screenshot=.tmp/ui.png"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0"
+  }
+}

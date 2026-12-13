@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:;"
+    />
+    <title>文本统计</title>
+    <link rel="stylesheet" href="../../src/renderer/tool-base.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <h1>文本统计</h1>
+    <p class="lead">
+      字符数、词频、阅读时长全部由 Python 计算；本页只显示结果，不做任何计数。
+    </p>
+
+    <div class="card">
+      <label for="text">粘贴或输入文本</label>
+      <textarea id="text" spellcheck="false"></textarea>
+      <div class="row actions">
+        <button class="primary" id="analyse" type="button">统计</button>
+        <button class="primary" id="clear" type="button">清空</button>
+        <span class="meta" id="stamp"></span>
+      </div>
+    </div>
+
+    <div class="card" id="result-card" hidden>
+      <h2>统计结果</h2>
+      <div class="stats" id="stats"></div>
+      <div id="top-words-wrap" hidden>
+        <h2 class="top-heading">高频词 Top 8</h2>
+        <div class="chips" id="top-words"></div>
+      </div>
+    </div>
+
+    <script src="../../src/renderer/tool-bridge.js"></script>
+    <script src="tool.js"></script>
+  </body>
+</html>
