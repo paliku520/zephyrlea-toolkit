@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -20,14 +20,17 @@
           </div>
         </div>
 
+        <nav class="nav nav-top" id="page-nav-top"></nav>
+
         <div class="nav-label">工具</div>
-        <nav class="nav" id="tool-nav"></nav>
+        <nav class="nav nav-tools" id="tool-nav"></nav>
 
         <div class="sidebar-footer">
           <div class="runtime" id="runtime">
             <span class="dot dot-idle"></span>
             <span>检测运行时…</span>
           </div>
+          <nav class="nav nav-bottom" id="page-nav-bottom"></nav>
         </div>
       </aside>
 
@@ -38,18 +41,18 @@
             <p id="tool-desc"></p>
           </div>
           <div class="topbar-actions">
-            <button class="ghost-btn" id="btn-reload" title="重新加载当前工具页面">重新加载</button>
-            <button class="ghost-btn" id="btn-restart" title="重启当前工具的 Python 进程">重启后端</button>
+            <button class="ghost-btn" id="btn-reload" title="重新加载当前页面">重新加载</button>
+            <button class="ghost-btn" id="btn-restart" title="重启当前条目的 Python 进程">重启后端</button>
           </div>
         </header>
 
         <div class="stage">
           <iframe
             id="tool-frame"
-            title="工具视图"
+            title="内容视图"
             sandbox="allow-scripts allow-same-origin allow-forms"
           ></iframe>
-          <div class="placeholder" id="placeholder">没有可用的工具</div>
+          <div class="placeholder" id="placeholder">没有可用的页面</div>
         </div>
       </main>
 

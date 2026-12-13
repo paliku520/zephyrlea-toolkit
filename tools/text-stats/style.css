@@ -21,21 +21,21 @@
   flex-direction: column;
   gap: 2px;
   padding: 12px 14px;
-  border: 1px solid #252c37;
+  border: 1px solid var(--border);
   border-radius: 9px;
-  background: #10141a;
+  background: var(--code-bg);
 }
 
 .stat strong {
   font-size: 18px;
   font-weight: 600;
-  color: #a8c7ff;
+  color: var(--accent);
   font-family: "Cascadia Code", "Consolas", monospace;
 }
 
 .stat span {
   font-size: 11.5px;
-  color: #8b95a5;
+  color: var(--text-dim);
 }
 
 .chips {
@@ -46,9 +46,9 @@
 
 .chip {
   padding: 4px 10px;
-  border: 1px solid rgba(74, 158, 255, 0.28);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: rgba(74, 158, 255, 0.1);
-  color: #cfe4ff;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 12px;
 }

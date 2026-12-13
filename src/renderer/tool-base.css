@@ -10,9 +10,28 @@
   --text-faint: #5d6675;
   --accent: #4a9eff;
   --accent-soft: rgba(74, 158, 255, 0.14);
+  --code-bg: #10141a;
+  --code-fg: #cfe4ff;
   --ok: #3fb950;
   --warn: #d29922;
   --err: #f85149;
+}
+
+[data-theme="light"] {
+  --bg: #f4f5f7;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #eff2f6;
+  --border: #dde2ea;
+  --text: #1c2330;
+  --text-dim: #5c6675;
+  --text-faint: #8b94a4;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --code-bg: #f3f5f9;
+  --code-fg: #10437e;
+  --ok: #1a7f37;
+  --warn: #9a6700;
+  --err: #cf222e;
 }
 
 * {
@@ -103,10 +122,10 @@ textarea {
 button.primary {
   flex: none;
   padding: 8px 16px;
-  border: 1px solid rgba(74, 158, 255, 0.5);
+  border: 1px solid var(--accent);
   border-radius: 8px;
   background: var(--accent-soft);
-  color: #cfe4ff;
+  color: var(--accent);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -114,7 +133,8 @@ button.primary {
 }
 
 button.primary:hover {
-  background: rgba(74, 158, 255, 0.24);
+  background: var(--accent);
+  color: #fff;
 }
 
 button.primary:disabled {
@@ -128,8 +148,8 @@ button.primary:disabled {
   min-height: 62px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #10141a;
-  color: #cfe4ff;
+  background: var(--code-bg);
+  color: var(--code-fg);
   font-family: "Cascadia Code", "Consolas", "Microsoft YaHei Mono", monospace;
   font-size: 13px;
   white-space: pre-wrap;

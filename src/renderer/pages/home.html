@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:;"
+    />
+    <title>主页</title>
+    <link rel="stylesheet" href="../tool-base.css" />
+    <link rel="stylesheet" href="home.css" />
+  </head>
+  <body class="page-home">
+    <header class="hero">
+      <div class="hero-text">
+        <h1>ZephyrLea Toolkit</h1>
+        <p class="lead" id="hero-sub">正在载入工具列表…</p>
+      </div>
+      <div class="hero-actions">
+        <button class="primary" id="btn-settings" type="button">打开设置</button>
+      </div>
+    </header>
+
+    <h2 class="section-title">工具</h2>
+    <div class="grid" id="grid"></div>
+
+    <h2 class="section-title">运行时</h2>
+    <div class="card">
+      <dl class="kv" id="runtime">
+        <dt>状态</dt>
+        <dd>检测中…</dd>
+      </dl>
+    </div>
+
+    <script src="../tool-bridge.js"></script>
+    <script src="home.js"></script>
+  </body>
+</html>

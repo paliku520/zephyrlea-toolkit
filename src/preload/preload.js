@@ -24,20 +24,36 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('toolkit', {
-  /** 工具注册表（用于渲染侧边栏） */
-  listTools: () => unwrap('toolkit:list-tools'),
+  /** 注册表：{ tools, pages, routes } */
+  registry: () => unwrap('toolkit:registry'),
 
-  /** 运行时信息：Electron/Node 版本、Python 解释器与版本 */
+  /** 工具列表（等价于 registry().tools） */
+  listTools: () => unwrap('toolkit:registry').then((data) => data.tools),
+
+  /** 运行时信息：Electron/Node 版本、Python 解释器与版本、数据目录 */
   runtime: () => unwrap('toolkit:runtime'),
 
-  /** 调用某工具的 Python 方法 */
+  /** 调用某条目的 Python 方法 */
   invoke: (toolId, method, params) => unwrap('toolkit:invoke', { toolId, method, params }),
 
-  /** 某工具进程的握手信息（名称、可用方法、pid） */
+  /** 某条目进程的握手信息（名称、可用方法、pid） */
   toolInfo: (toolId) => unwrap('toolkit:tool-info', { toolId }),
 
-  /** 重启某工具的 Python 进程 */
+  /** 重启某条目的 Python 进程 */
   restartTool: (toolId) => unwrap('toolkit:restart-tool', { toolId }),
+
+  /** 重启全部后端进程 */
+  restartAll: () => unwrap('toolkit:restart-all'),
+
+  /** 设置（持久化在 data/setting.json，由系统服务进程读写） */
+  settings: {
+    get: () => unwrap('toolkit:settings-get'),
+    set: (patch) => unwrap('toolkit:settings-set', { patch }),
+    reset: () => unwrap('toolkit:settings-reset'),
+  },
+
+  /** 记住最后停留的页面（用于「启动时恢复上次页面」） */
+  rememberPage: (pageId) => unwrap('toolkit:remember-page', { pageId }),
 
   /** 订阅：进程状态变化 { toolId, state, pid } */
   onStatus: (cb) => subscribe('toolkit:status', cb),
@@ -47,4 +63,7 @@ contextBridge.exposeInMainWorld('toolkit', {
 
   /** 订阅：Python 主动推送的通知 { toolId, method, params } */
   onNotification: (cb) => subscribe('toolkit:notification', cb),
+
+  /** 订阅：设置变化 { type: 'settings-changed' | 'appearance', payload } */
+  onSettingsChanged: (cb) => subscribe('toolkit:settings-changed', cb),
 });

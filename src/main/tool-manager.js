@@ -12,7 +12,7 @@
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
-const { PROJECT_ROOT, getTool } = require('./registry');
+const { PROJECT_ROOT, getEntry } = require('./registry');
 const { resolvePython } = require('./python-config');
 const { PythonBridge, RpcError } = require('./python-bridge');
 
@@ -25,8 +25,9 @@ class ToolManager extends EventEmitter {
 
   /** 取（必要时创建并启动）某工具的桥接实例。 */
   async getBridge(toolId) {
-    const tool = getTool(toolId);
-    if (!tool) throw new RpcError(`未注册的工具：${toolId}`, 'EUNKNOWN_TOOL');
+    const tool = getEntry(toolId);
+    if (!tool) throw new RpcError(`未注册的条目：${toolId}`, 'EUNKNOWN_TOOL');
+    if (!tool.python) throw new RpcError(`条目 ${toolId} 没有后端进程`, 'ENOPROC');
 
     let bridge = this.bridges.get(toolId);
     if (!bridge) {

@@ -13,6 +13,7 @@ const { resolvePython, probeVersion } = require('../src/main/python-config');
 const { PythonBridge } = require('../src/main/python-bridge');
 
 const SAMPLE_CALLS = {
+  system: ['settings.get', {}],
   'hello-world': ['hello.greet', { name: 'selftest' }],
   'system-info': ['sys.info', {}],
   'text-stats': ['text.stats', { text: 'Hello 世界，这是一次自检。' }],
@@ -40,8 +41,10 @@ async function main() {
   }
 
   let failures = 0;
+  // 只测有后端脚本的条目（内置页面没有 Python 进程）
+  const targets = registry.filter((entry) => entry.python);
 
-  for (const tool of registry) {
+  for (const tool of targets) {
     const bridge = new PythonBridge({
       toolId: tool.id,
       scriptPath: path.join(PROJECT_ROOT, tool.python),
@@ -81,7 +84,7 @@ async function main() {
     console.log(`结果: ${failures} 个工具失败`);
     process.exitCode = 1;
   } else {
-    console.log(`结果: 全部 ${registry.length} 个工具握手成功`);
+    console.log(`结果: 全部 ${targets.length} 个后端进程握手成功`);
   }
 }
 

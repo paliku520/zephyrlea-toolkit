@@ -1,18 +1,20 @@
 'use strict';
 
 /**
- * 内置工具注册表。
+ * 内置注册表：工具、内置页面、系统服务的唯一清单。
  *
- * 每个工具只需要在这里追加一条记录，前端菜单由它动态渲染，
- * Python 子进程也按这里的 `python` 字段启动。
+ * 侧边栏入口、主页卡片、Python 子进程路由都由这里推导：
+ * 新增一个工具 = 在这里加一条记录 + 补页面和脚本，前端代码不用动。
  *
  * 字段说明：
- *   id          唯一标识，前端与 IPC 都用它寻址
- *   name        菜单显示名
- *   icon        菜单图标（emoji 或单字符）
- *   description 标题栏副标题
- *   html        工具页面，相对项目根目录
- *   python      该工具的后端脚本，相对项目根目录（启动时作为独立子进程运行）
+ *   id          唯一标识，IPC 与 Toolkit 调用都用它寻址
+ *   kind        'tool' 工具 | 'page' 内置页面 | 'service' 后台服务
+ *   name        显示名
+ *   icon        图标（emoji 或单字符）
+ *   description 副标题 / 卡片说明
+ *   html        页面路径，相对项目根目录（page / tool 必填）
+ *   python      后端脚本，相对项目根目录（tool / service 必填）
+ *   slot        page 的位置：'primary' 侧边栏顶部 | 'footer' 侧边栏底部
  */
 
 const path = require('node:path');
@@ -21,8 +23,40 @@ const fs = require('node:fs');
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 
 const registry = [
+  // ---------------- 内置页面 ----------------
+  {
+    id: 'home',
+    kind: 'page',
+    slot: 'primary',
+    name: '主页',
+    icon: '🏠',
+    description: '全部工具的入口',
+    html: 'src/renderer/pages/home.html',
+  },
+  {
+    id: 'settings',
+    kind: 'page',
+    slot: 'footer',
+    name: '设置',
+    icon: '⚙️',
+    description: '外观、运行时与启动行为',
+    html: 'src/renderer/pages/settings.html',
+  },
+
+  // ---------------- 系统服务（不进侧边栏） ----------------
+  {
+    id: 'system',
+    kind: 'service',
+    name: '系统服务',
+    icon: '🧩',
+    description: '设置持久化与运行时探测',
+    python: 'python/system/settings_service.py',
+  },
+
+  // ---------------- 工具 ----------------
   {
     id: 'hello-world',
+    kind: 'tool',
     name: 'Hello World',
     icon: '👋',
     description: '最小闭环示例：前端 postMessage → 主进程 → Python 子进程',
@@ -31,6 +65,7 @@ const registry = [
   },
   {
     id: 'system-info',
+    kind: 'tool',
     name: '系统信息',
     icon: '🖥️',
     description: '由 Python 采集运行环境，前端只负责展示',
@@ -39,6 +74,7 @@ const registry = [
   },
   {
     id: 'text-stats',
+    kind: 'tool',
     name: '文本统计',
     icon: '📝',
     description: '字符 / 词数 / 阅读时长等统计全部在 Python 侧完成',
@@ -47,32 +83,57 @@ const registry = [
   },
 ];
 
-/** 按 id 取工具定义（不存在返回 undefined）。 */
-function getTool(id) {
-  return registry.find((tool) => tool.id === id);
+/** 按 id 取条目（不存在返回 undefined）。 */
+function getEntry(id) {
+  return registry.find((entry) => entry.id === id);
 }
 
-/** 传给渲染层的公开字段（不含后端脚本路径，避免前端感知实现细节）。 */
+/** 侧边栏工具列表（只含 kind='tool'，不含后端脚本路径等实现细节）。 */
 function publicToolList() {
-  return registry.map(({ id, name, icon, description, html }) => ({
-    id,
-    name,
-    icon,
-    description,
-    html,
-  }));
+  return registry
+    .filter((entry) => entry.kind === 'tool')
+    .map(({ id, name, icon, description, html }) => ({ id, name, icon, description, html }));
 }
 
-/** 启动时自检：页面与后端脚本是否都存在。 */
+/** 内置页面列表（主页 / 设置），供外壳渲染固定入口。 */
+function publicPageList() {
+  return registry
+    .filter((entry) => entry.kind === 'page')
+    .map(({ id, name, icon, description, html, slot }) => ({ id, name, icon, description, html, slot }));
+}
+
+/** 页面 + 工具的统一路由表：id -> html（相对项目根目录）。 */
+function routeTable() {
+  const routes = {};
+  for (const entry of registry) {
+    if (entry.html) routes[entry.id] = entry.html;
+  }
+  return routes;
+}
+
+/** 启动时自检：声明的页面与脚本是否都存在。 */
 function validateRegistry() {
   const problems = [];
-  for (const tool of registry) {
-    const htmlPath = path.join(PROJECT_ROOT, tool.html);
-    const pyPath = path.join(PROJECT_ROOT, tool.python);
-    if (!fs.existsSync(htmlPath)) problems.push(`[${tool.id}] 缺少页面: ${tool.html}`);
-    if (!fs.existsSync(pyPath)) problems.push(`[${tool.id}] 缺少后端脚本: ${tool.python}`);
+  for (const entry of registry) {
+    if (entry.html && !fs.existsSync(path.join(PROJECT_ROOT, entry.html))) {
+      problems.push(`[${entry.id}] 缺少页面: ${entry.html}`);
+    }
+    if (entry.python && !fs.existsSync(path.join(PROJECT_ROOT, entry.python))) {
+      problems.push(`[${entry.id}] 缺少后端脚本: ${entry.python}`);
+    }
+    if (entry.kind === 'tool' && (!entry.html || !entry.python)) {
+      problems.push(`[${entry.id}] 工具必须同时声明 html 与 python`);
+    }
   }
   return problems;
 }
 
-module.exports = { PROJECT_ROOT, registry, getTool, publicToolList, validateRegistry };
+module.exports = {
+  PROJECT_ROOT,
+  registry,
+  getEntry,
+  publicToolList,
+  publicPageList,
+  routeTable,
+  validateRegistry,
+};

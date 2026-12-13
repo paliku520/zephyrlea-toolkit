@@ -36,7 +36,7 @@ npm start                       # 启动应用
 | `npm run start:safe` | 加上 `--no-sandbox --disable-gpu` 启动（远程桌面 / 虚拟机 / GPU 异常时用） |
 | `npm run selftest` | 不开窗口，纯 Node 侧逐个验证工具进程的 JSON-RPC 握手 |
 | `npm run smoke` | 启动 Electron → 调一次 Python → 打印 PASS 后退出 |
-| `npm run screenshot` | 截图到 `.tmp/ui.png`（加 `--tool=<id>` 可指定工具） |
+| `npm run screenshot` | 截图到 `.tmp/ui.png`（加 `--page=<id>` 可指定主页/设置/任意工具） |
 
 ## 目录结构
 
@@ -45,24 +45,30 @@ zephyrlea-toolkit/
 ├── start.bat                  # ★ Windows 一键启动（CRLF，见 .gitattributes）
 ├── src/
 │   ├── main/                  # Electron 主进程
-│   │   ├── index.js           # 入口：窗口、启动流程、退出清理
-│   │   ├── registry.js        # ★ 工具注册表（唯一的"工具清单"来源）
+│   │   ├── index.js           # 入口：窗口、单实例、启动流程、退出清理
+│   │   ├── registry.js        # ★ 注册表（工具 / 内置页面 / 系统服务）
+│   │   ├── settings.js        # 设置门面：启动期读取、缩放、窗口尺寸持久化
 │   │   ├── python-config.js   # Python 解释器解析（env → .venv → 系统）
-│   │   ├── python-bridge.js   # 单个工具子进程的 JSON-RPC 客户端
-│   │   ├── tool-manager.js    # 多工具进程池与生命周期
+│   │   ├── python-bridge.js   # 单个后端子进程的 JSON-RPC 客户端
+│   │   ├── tool-manager.js    # 多进程池与生命周期
 │   │   ├── logger.js          # 主进程日志（写共享文件，来源 main/bridge/ipc）
 │   │   └── ipc.js             # IPC 通道（信封式返回）
 │   ├── preload/preload.js     # contextBridge 暴露 window.toolkit
 │   └── renderer/
 │       ├── index.html         # 外壳：侧边栏 + iframe + 状态栏
-│       ├── app.js             # 菜单渲染、iframe↔主进程转发
+│       ├── app.js             # 菜单渲染、路由、iframe↔主进程转发
 │       ├── app.css
-│       ├── tool-base.css      # 工具页公共样式
-│       └── tool-bridge.js     # 工具页里的 window.ToolBridge
+│       ├── tool-base.css      # 页面公共样式（含浅色主题变量）
+│       ├── tool-bridge.js     # 页面里的 window.ToolBridge
+│       └── pages/             # 内置页面
+│           ├── home.html / home.css / home.js
+│           └── settings.html / settings.css / settings.js
 ├── python/
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座
 │   ├── logger.py              # ★ 可复用日志初始化（文件 + 控制台）
 │   ├── requirements.txt
+│   ├── system/
+│   │   └── settings_service.py   # 系统服务：setting.json 读写 + 运行时探测
 │   └── tools/                 # 每个工具一个后端脚本
 │       ├── hello_world.py
 │       ├── system_info.py
@@ -71,6 +77,8 @@ zephyrlea-toolkit/
 │   ├── hello-world/
 │   ├── system-info/
 │   └── text-stats/
+├── data/                      # 运行期配置（gitignore，首次写入自动创建）
+│   └── setting.json
 ├── logs/                      # 运行日志（已 gitignore）
 └── scripts/selftest.js        # 协议自检
 ```
@@ -169,6 +177,66 @@ except Exception:
     log.exception("处理失败")        # 自动附带 traceback
 ```
 
+## 内置页面与设置
+
+侧边栏顶部是**主页**（默认启动页），底部是**设置**，两者都是 iframe 页面，和工具页走同一套桥接；区别是它们不从属于某个工具，能力来自外壳白名单。
+
+### 主页
+
+- 工具卡片全部由注册表生成，点卡片即切到该工具；
+- 卡片右下角显示后端进程状态（未启动 / 运行中 / 启动失败），随进程状态实时刷新；
+- 下方列出 Electron / Node / Python 版本、解释器路径、数据目录与配置文件路径。
+
+### 设置
+
+| 分组 | 项目 | 说明 |
+| --- | --- | --- |
+| 外观 | 主题 | 深色 / 浅色 / 跟随系统；只换 CSS 变量，布局不变 |
+| 外观 | 界面缩放 | 80%–150%，通过 `webContents.setZoomFactor` 应用到整个窗口 |
+| 运行时 | 只读信息 | Python 版本、解释器来源与路径、数据目录、配置文件、运行中后端数 |
+| 运行时 | 动作 | 「重新探测」重新读取运行时信息；「重启全部后端」停掉所有 Python 进程 |
+| 启动行为 | 记住窗口尺寸 | 退出时记录大小与位置，下次启动恢复 |
+| 启动行为 | 单实例运行 | 再次启动时拉起已有窗口（改完需重启生效） |
+| 启动行为 | 启动时恢复上次页面 | 关闭时记住停留页面；关掉则每次从主页开始 |
+
+### setting.json
+
+位置：`<项目根>/data/setting.json`（`data/` 已 gitignore，首次写入时自动创建）。
+
+```json
+{
+  "version": 1,
+  "appearance": { "theme": "dark", "scale": 1.0 },
+  "startup": {
+    "rememberWindow": true,
+    "singleInstance": true,
+    "restoreLastPage": false,
+    "lastPage": "home",
+    "window": { "width": 1180, "height": 780, "x": null, "y": null }
+  }
+}
+```
+
+持久化由 **系统服务进程**（`python/system/settings_service.py`，注册表里 `kind='service'`）负责：
+
+- 写入**原子化**：`setting.json.tmp` → `fsync` → `os.replace`，写一半断电不会留下损坏文件；
+- 读取时与默认值**深合并**，旧配置缺字段自动补全；
+- 写入前做**字段白名单 + 类型校验**：未知键丢弃、非法值（如 `theme: "blue"`）直接报错，不会把配置写成任意结构；
+- 文件损坏时回退默认值并在设置页提示，不会因此启动失败。
+
+### 页面能调的外壳能力（白名单）
+
+页面除了 `ToolBridge.call()` 走 Python，还可以用 `ToolBridge.shell()` 调这些只读/导航能力：
+
+| 方法 | 作用 |
+| --- | --- |
+| `app.tools` / `app.pages` | 取工具与内置页面列表 |
+| `app.runtime` | Electron / Python 运行时信息 |
+| `app.status` | 当前各后端进程状态 |
+| `app.open` | 切到指定页面或工具（`{ id }`） |
+| `app.settings.get` / `app.settings.set` / `app.settings.reset` | 设置读写（最终仍落到系统服务进程） |
+| `app.restartAll` | 重启全部后端进程 |
+
 ## 新增一个工具
 
 1. 在 `tools/<新工具>/` 下写 `index.html` + `tool.js`，引入公共样式与桥接：
@@ -197,7 +265,7 @@ except Exception:
        raise SystemExit(server.serve_forever())
    ```
 
-3. 在 `src/main/registry.js` 追加一条记录（id / name / icon / description / html / python），菜单与进程路由自动生效，无需改任何前端代码。
+3. 在 `src/main/registry.js` 追加一条 `kind: 'tool'` 的记录（id / name / icon / description / html / python），菜单、主页卡片与进程路由自动生效，无需改任何前端代码。
 
 ## 常见问题
 
@@ -212,6 +280,12 @@ except Exception:
 
 **改了 Python 代码要重启应用吗？**
 不用。点击顶部「重启后端」或状态栏对应 chip 即可单独重启该工具的进程，其他工具不受影响。
+
+**设置改了没生效 / 配置文件被手改坏了？**
+设置页的「恢复默认」会重写 `data/setting.json`。若手工编辑导致 JSON 非法，启动时系统服务会记录一条 WARNING 并回退到默认值，同时设置页顶部会提示读取异常——不会卡在启动阶段。
+
+**`setting.json` 会被 git 提交吗？**
+不会，`data/` 已加入 `.gitignore`。默认值写在 `settings_service.py` 的 `DEFAULTS` 里，跟着代码走。
 
 ## 许可
 

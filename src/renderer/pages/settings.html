@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:;"
+    />
+    <title>设置</title>
+    <link rel="stylesheet" href="../tool-base.css" />
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body class="page-settings">
+    <header class="hero">
+      <div class="hero-text">
+        <h1>设置</h1>
+        <p class="lead">所有修改即时保存到 <code id="config-path">data/setting.json</code>，由 Python 系统服务原子写入。</p>
+      </div>
+      <div class="hero-actions">
+        <span class="save-state" id="save-state">已同步</span>
+        <button class="primary" id="btn-reset" type="button">恢复默认</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>外观</h2>
+
+      <div class="field">
+        <div class="field-label">
+          <strong>主题</strong>
+          <p class="hint">「跟随系统」会随操作系统的深浅色自动切换</p>
+        </div>
+        <div class="segmented" id="theme-seg">
+          <button type="button" data-value="dark">深色</button>
+          <button type="button" data-value="light">浅色</button>
+          <button type="button" data-value="system">跟随系统</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">
+          <strong>界面缩放</strong>
+          <p class="hint">整体放大或缩小界面，100% 为默认比例</p>
+        </div>
+        <div class="range-wrap">
+          <input type="range" id="scale" min="80" max="150" step="5" value="100" />
+          <span class="range-value" id="scale-value">100%</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>运行时</h2>
+      <dl class="kv" id="runtime-kv"></dl>
+      <div class="row actions">
+        <button class="primary" id="btn-probe" type="button">重新探测</button>
+        <button class="primary" id="btn-restart" type="button">重启全部后端</button>
+        <span class="meta" id="runtime-foot"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>启动行为</h2>
+
+      <div class="switch-row">
+        <div class="switch-text">
+          <strong>记住窗口尺寸</strong>
+          <p class="hint">退出时记录窗口大小与位置，下次启动恢复</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="rememberWindow" />
+          <span class="track"></span>
+        </label>
+      </div>
+
+      <div class="switch-row">
+        <div class="switch-text">
+          <strong>单实例运行</strong>
+          <p class="hint">再次启动时拉起已有窗口，而不是新开一个实例（下次启动生效）</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="singleInstance" />
+          <span class="track"></span>
+        </label>
+      </div>
+
+      <div class="switch-row">
+        <div class="switch-text">
+          <strong>启动时恢复上次页面</strong>
+          <p class="hint">关闭时记住停留的页面；关闭则每次从主页开始</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="restoreLastPage" />
+          <span class="track"></span>
+        </label>
+      </div>
+
+      <p class="meta" id="config-meta"></p>
+    </section>
+
+    <script src="../tool-bridge.js"></script>
+    <script src="settings.js"></script>
+  </body>
+</html>

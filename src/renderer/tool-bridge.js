@@ -1,22 +1,40 @@
 'use strict';
 
 /**
- * 工具页面用的桥接层（被每个 tools/<id>/index.html 引入）。
+ * 页面桥接层（每个页面通过 <script src=".../tool-bridge.js"> 引入）。
  *
- * 页面只能通过 window.ToolBridge.call(method, params) 向后端要数据，
- * 不允许自己加载 Node/Electron 能力 —— 真正的执行发生在 Python 子进程里。
+ * 页面只能通过这里访问外部能力：
+ *   ToolBridge.call(method, params)    → 走 Python 后端（JSON-RPC）
+ *   ToolBridge.shell(method, params)   → 走外壳白名单能力（工具列表、设置、导航等）
+ *
+ * 主题由外壳下发，桥接层负责写到 <html data-theme>，页面 CSS 只需引用变量。
  */
 
 (function () {
   const pending = new Map();
+  const shellPending = new Map();
+  const notificationHandlers = new Set();
+  const statusHandlers = new Set();
+  const themeHandlers = new Set();
   let seq = 0;
   let toolMeta = null;
-  const notificationHandlers = new Set();
 
   let resolveReady;
   const ready = new Promise((resolve) => {
     resolveReady = resolve;
   });
+
+  function applyTheme(theme) {
+    if (theme !== 'light' && theme !== 'dark') return;
+    document.documentElement.dataset.theme = theme;
+    for (const handler of themeHandlers) {
+      try {
+        handler(theme);
+      } catch (error) {
+        console.error('[ToolBridge] theme handler 异常', error);
+      }
+    }
+  }
 
   window.addEventListener('message', (event) => {
     const data = event.data;
@@ -24,7 +42,13 @@
 
     if (data.type === 'toolkit:init') {
       toolMeta = data.tool || null;
+      applyTheme(data.theme);
       resolveReady(toolMeta);
+      return;
+    }
+
+    if (data.type === 'toolkit:theme') {
+      applyTheme(data.theme);
       return;
     }
 
@@ -42,6 +66,15 @@
       return;
     }
 
+    if (data.type === 'toolkit:shell:result') {
+      const entry = shellPending.get(data.rid);
+      if (!entry) return;
+      shellPending.delete(data.rid);
+      if (data.ok) entry.resolve(data.result);
+      else entry.reject(new Error((data.error && data.error.message) || '外壳调用失败'));
+      return;
+    }
+
     if (data.type === 'toolkit:notification') {
       for (const handler of notificationHandlers) {
         try {
@@ -50,30 +83,52 @@
           console.error('[ToolBridge] notification handler 异常', error);
         }
       }
+      return;
+    }
+
+    if (data.type === 'toolkit:status') {
+      for (const handler of statusHandlers) {
+        try {
+          handler(data.procs || []);
+        } catch (error) {
+          console.error('[ToolBridge] status handler 异常', error);
+        }
+      }
     }
   });
 
   function call(method, params) {
     const rid = ++seq;
-    window.parent.postMessage(
-      { type: 'toolkit:rpc', rid, method, params: params || {} },
-      '*',
-    );
+    window.parent.postMessage({ type: 'toolkit:rpc', rid, method, params: params || {} }, '*');
     return new Promise((resolve, reject) => {
       pending.set(rid, { resolve, reject });
     });
   }
 
-  function onNotification(handler) {
+  function shell(method, params) {
+    const rid = ++seq;
+    window.parent.postMessage({ type: 'toolkit:shell', rid, method, params: params || {} }, '*');
+    return new Promise((resolve, reject) => {
+      shellPending.set(rid, { resolve, reject });
+    });
+  }
+
+  function subscribe(set, handler) {
     if (typeof handler !== 'function') return () => {};
-    notificationHandlers.add(handler);
-    return () => notificationHandlers.delete(handler);
+    set.add(handler);
+    return () => set.delete(handler);
   }
 
   window.ToolBridge = {
     ready,
     call,
-    onNotification,
+    shell,
+    onNotification: (handler) => subscribe(notificationHandlers, handler),
+    onStatus: (handler) => subscribe(statusHandlers, handler),
+    onTheme: (handler) => subscribe(themeHandlers, handler),
+    get theme() {
+      return document.documentElement.dataset.theme || 'dark';
+    },
     get tool() {
       return toolMeta;
     },
