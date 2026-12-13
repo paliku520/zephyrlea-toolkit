@@ -44,7 +44,9 @@ function renderCards(tools) {
 
     const icon = document.createElement('span');
     icon.className = 'tool-icon';
-    icon.textContent = tool.icon || '•';
+    const svg = window.Icons ? window.Icons.create(tool.icon, 18) : null;
+    if (svg) icon.appendChild(svg);
+    else icon.textContent = '•';
 
     const name = document.createElement('span');
     name.className = 'tool-name';

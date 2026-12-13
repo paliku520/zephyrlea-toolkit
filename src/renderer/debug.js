@@ -210,17 +210,18 @@ function renderPaths(paths) {
 function renderPages() {
   els.pages.textContent = '';
 
-  const addItem = (entry, prefix) => {
+  const addItem = (entry) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'page-item';
-    button.textContent = `${prefix}${entry.icon || '•'} ${entry.name}`;
+    button.textContent = entry.name;
+    button.title = `${entry.id} · ${entry.description || ''}`;
     button.addEventListener('click', () => window.toolkit.debug.navigate(entry.id).catch(() => {}));
     els.pages.appendChild(button);
   };
 
-  for (const page of state.pages) addItem(page, '');
-  for (const tool of state.tools) addItem(tool, '· ');
+  for (const page of state.pages) addItem(page);
+  for (const tool of state.tools) addItem(tool);
 }
 
 /* ---------------- 数据加载 ---------------- */

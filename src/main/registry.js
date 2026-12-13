@@ -10,7 +10,7 @@
  *   id          唯一标识，IPC 与 Toolkit 调用都用它寻址
  *   kind        'tool' 工具 | 'page' 内置页面 | 'service' 后台服务
  *   name        显示名
- *   icon        图标（emoji 或单字符）
+ *   icon        图标名，对应 src/renderer/icons.js 里的键（如 'home'、'sparkles'）
  *   description 副标题 / 卡片说明
  *   html        页面路径，相对项目根目录（page / tool 必填）
  *   python      后端脚本，相对项目根目录（tool / service 必填）
@@ -29,7 +29,7 @@ const registry = [
     kind: 'page',
     slot: 'primary',
     name: '主页',
-    icon: '🏠',
+    icon: 'home',
     description: '全部工具的入口',
     html: 'src/renderer/pages/home.html',
   },
@@ -38,7 +38,7 @@ const registry = [
     kind: 'page',
     slot: 'footer',
     name: '设置',
-    icon: '⚙️',
+    icon: 'sliders',
     description: '外观、运行时与启动行为',
     html: 'src/renderer/pages/settings.html',
   },
@@ -48,7 +48,7 @@ const registry = [
     id: 'system',
     kind: 'service',
     name: '系统服务',
-    icon: '🧩',
+    icon: 'cpu',
     description: '设置持久化与运行时探测',
     python: 'python/system/settings_service.py',
   },
@@ -58,7 +58,7 @@ const registry = [
     id: 'hello-world',
     kind: 'tool',
     name: 'Hello World',
-    icon: '👋',
+    icon: 'sparkles',
     description: '最小闭环示例：前端 postMessage → 主进程 → Python 子进程',
     html: 'tools/hello-world/index.html',
     python: 'python/tools/hello_world.py',
@@ -67,7 +67,7 @@ const registry = [
     id: 'system-info',
     kind: 'tool',
     name: '系统信息',
-    icon: '🖥️',
+    icon: 'monitor',
     description: '由 Python 采集运行环境，前端只负责展示',
     html: 'tools/system-info/index.html',
     python: 'python/tools/system_info.py',
@@ -76,7 +76,7 @@ const registry = [
     id: 'text-stats',
     kind: 'tool',
     name: '文本统计',
-    icon: '📝',
+    icon: 'file-text',
     description: '字符 / 词数 / 阅读时长等统计全部在 Python 侧完成',
     html: 'tools/text-stats/index.html',
     python: 'python/tools/text_stats.py',

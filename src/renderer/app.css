@@ -171,9 +171,20 @@ body {
 
 .nav-icon {
   width: 18px;
-  text-align: center;
-  font-size: 15px;
+  height: 18px;
+  display: grid;
+  place-items: center;
   flex: none;
+  color: currentColor;
+  opacity: 0.85;
+}
+
+.nav-item.active .nav-icon {
+  opacity: 1;
+}
+
+.nav-icon svg {
+  display: block;
 }
 
 .nav-name {

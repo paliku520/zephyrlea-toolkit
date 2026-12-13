@@ -66,8 +66,9 @@ function bootOptions() {
 }
 
 function createSettings({ manager, getWindow, log, broadcast }) {
-  let windowTimer = null;
-  let pageTimer = null;
+  // 会话内暂存：切页面 / 拖窗口只写内存，退出时若有变化才合并落盘一次。
+  const pending = { window: null, lastPage: null };
+  let cachedData = null;
 
   async function invoke(method, params) {
     return manager.invoke('system', method, params || {});
@@ -87,49 +88,89 @@ function createSettings({ manager, getWindow, log, broadcast }) {
 
   async function get() {
     const result = await invoke('settings.get');
+    cachedData = result.data;
     return result;
   }
 
   async function set(patch) {
     const result = await invoke('settings.set', { patch });
+    cachedData = result.data;
     applyAppearance(result.data);
     broadcast('settings-changed', result.data);
+    log.info(`设置已更新并写入 setting.json（${Object.keys(patch || {}).join(',') || '-'}）`);
     return result;
   }
 
   async function reset() {
     const result = await invoke('settings.reset');
+    cachedData = result.data;
     applyAppearance(result.data);
     broadcast('settings-changed', result.data);
+    log.info('设置已恢复默认并写入 setting.json');
     return result;
   }
 
-  /** 防抖保存窗口尺寸/位置（仅在 startup.rememberWindow 为真时）。 */
-  function scheduleWindowSave() {
-    const win = getWindow();
-    if (!win || win.isDestroyed()) return;
-
-    clearTimeout(windowTimer);
-    windowTimer = setTimeout(() => {
-      const bounds = win.getNormalBounds();
-      set({ startup: { window: bounds } })
-        .then(() => log.debug(`窗口尺寸已保存 ${bounds.width}x${bounds.height}@${bounds.x},${bounds.y}`))
-        .catch((error) => log.warn(`窗口尺寸保存失败: ${error.message}`));
-    }, 700);
-  }
-
-  /** 记住最后停留的页面（用于「启动时恢复上次页面」）。 */
+  /** 切页面只记在内存里，不写盘。 */
   function rememberPage(pageId) {
     if (!pageId) return;
-    clearTimeout(pageTimer);
-    pageTimer = setTimeout(() => {
-      set({ startup: { lastPage: pageId } }).catch(() => {
-        /* 静默：页面切换失败不值得打扰用户 */
-      });
-    }, 400);
+    pending.lastPage = pageId;
   }
 
-  return { get, set, reset, applyAppearance, scheduleWindowSave, rememberPage };
+  // 兼容旧调用点：窗口尺寸改为退出时统一读取，不再监听 resize/move
+  function scheduleWindowSave() {
+    /* no-op：退出时由 flushPending 读取当前窗口尺寸 */
+  }
+
+  function sameWindow(a, b) {
+    if (!a || !b) return false;
+    return a.width === b.width && a.height === b.height && a.x === b.x && a.y === b.y;
+  }
+
+  /** 退出前调用：仅在值确实变化且对应设置项开启时写一次。 */
+  async function flushPending() {
+    const win = getWindow();
+    const bounds = win && !win.isDestroyed() ? win.getNormalBounds() : null;
+    if (bounds) pending.window = bounds;
+
+    let data = cachedData;
+    if (!data) {
+      try {
+        data = (await get()).data;
+      } catch (error) {
+        log.warn(`退出前读取设置失败，跳过补写: ${error.message}`);
+        return;
+      }
+    }
+
+    const startup = data.startup || {};
+    const patch = { startup: {} };
+
+    if (startup.rememberWindow !== false && pending.window && !sameWindow(pending.window, startup.window)) {
+      patch.startup.window = pending.window;
+    }
+    if (startup.restoreLastPage && pending.lastPage && pending.lastPage !== startup.lastPage) {
+      patch.startup.lastPage = pending.lastPage;
+    }
+
+    if (!Object.keys(patch.startup).length) return;
+
+    try {
+      await set(patch);
+      log.info(`退出前补写会话状态: ${Object.keys(patch.startup).join(',')}`);
+    } catch (error) {
+      log.warn(`退出前补写失败: ${error.message}`);
+    }
+  }
+
+  function hasPending() {
+    if (!cachedData) return Boolean(pending.window || pending.lastPage);
+    const startup = cachedData.startup || {};
+    if (startup.rememberWindow !== false && pending.window && !sameWindow(pending.window, startup.window)) return true;
+    if (startup.restoreLastPage && pending.lastPage && pending.lastPage !== startup.lastPage) return true;
+    return false;
+  }
+
+  return { get, set, reset, applyAppearance, scheduleWindowSave, rememberPage, flushPending, hasPending };
 }
 
 module.exports = { DATA_DIR, SETTINGS_FILE, bootOptions, readBootSettings, createSettings };

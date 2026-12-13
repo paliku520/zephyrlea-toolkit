@@ -41,7 +41,9 @@ function makeNavButton(entry, { withDot = false } = {}) {
 
   const icon = document.createElement('span');
   icon.className = 'nav-icon';
-  icon.textContent = entry.icon || '•';
+  const svg = window.Icons ? window.Icons.create(entry.icon, 16) : null;
+  if (svg) icon.appendChild(svg);
+  else icon.textContent = '•';
 
   const name = document.createElement('span');
   name.className = 'nav-name';

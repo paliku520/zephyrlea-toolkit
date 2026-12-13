@@ -121,11 +121,6 @@ function createWindow() {
 
   if (isDev) mainWindow.webContents.openDevTools({ mode: 'detach' });
 
-  if (boot.rememberWindow) {
-    mainWindow.on('resized', () => settings.scheduleWindowSave());
-    mainWindow.on('moved', () => settings.scheduleWindowSave());
-  }
-
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -293,6 +288,19 @@ app.on('activate', () => {
 
 app.on('window-all-closed', () => {
   app.quit();
+});
+
+// 退出前补写会话状态（窗口尺寸 / 上次页面）：仅在确实变化时写一次，
+// 平时切页面、拖窗口都不碰 setting.json。
+let flushStarted = false;
+app.on('before-quit', (event) => {
+  if (flushStarted || !settings || !settings.hasPending()) return;
+  event.preventDefault();
+  flushStarted = true;
+  settings
+    .flushPending()
+    .catch((error) => log.warn(`退出前补写异常: ${error.message}`))
+    .finally(() => app.quit());
 });
 
 // 退出前同步强杀 Python 子进程，避免 Windows 上残留孤儿进程

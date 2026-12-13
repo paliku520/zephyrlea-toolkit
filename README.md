@@ -60,6 +60,7 @@ zephyrlea-toolkit/
 │       ├── app.js             # 菜单渲染、路由、iframe↔主进程转发
 │       ├── app.css
 │       ├── tool-base.css      # 页面公共样式（含浅色主题变量）
+│       ├── icons.js           # 内联 SVG 图标表（stroke 跟随 currentColor）
 │       ├── tool-bridge.js     # 页面里的 window.ToolBridge
 │       ├── debug.html / debug.css / debug.js   # 调试控制台界面
 │       └── pages/             # 内置页面
@@ -223,6 +224,7 @@ except Exception:
 
 持久化由 **系统服务进程**（`python/system/settings_service.py`，注册表里 `kind='service'`）负责：
 
+- **写入时机**：只有**修改设置**时才写盘。切页面、拖窗口只记在内存，退出时若有变化才合并补写一次（无变化则完全不写）；
 - 写入**原子化**：`setting.json.tmp` → `fsync` → `os.replace`，写一半断电不会留下损坏文件；
 - 读取时与默认值**深合并**，旧配置缺字段自动补全；
 - 写入前做**字段白名单 + 类型校验**：未知键丢弃、非法值（如 `theme: "blue"`）直接报错，不会把配置写成任意结构；
@@ -283,6 +285,16 @@ except Exception:
 
 3. 在 `src/main/registry.js` 追加一条 `kind: 'tool'` 的记录（id / name / icon / description / html / python），菜单、主页卡片与进程路由自动生效，无需改任何前端代码。
 
+   其中 `icon` 填 `src/renderer/icons.js` 里的图标名（如 `sparkles`、`monitor`、`file-text`），**不要用 emoji**。需要新图标时在 `ICONS` 里加一条即可，图标是内联 SVG，描边用 `currentColor`，会自动跟随深色/浅色主题与选中态：
+
+   ```js
+   // src/renderer/icons.js
+   ICONS['my-icon'] = [
+     ['path', { d: 'M4 12h16' }],
+     ['circle', { cx: '12', cy: '12', r: '3' }],
+   ];
+   ```
+
 ## 常见问题
 
 **启动即崩，日志里有 `GPU process isn't usable. Goodbye.`**
@@ -299,6 +311,9 @@ except Exception:
 
 **设置改了没生效 / 配置文件被手改坏了？**
 设置页的「恢复默认」会重写 `data/setting.json`。若手工编辑导致 JSON 非法，启动时系统服务会记录一条 WARNING 并回退到默认值，同时设置页顶部会提示读取异常——不会卡在启动阶段。
+
+**为什么改完设置后文件没有立刻变？不是「改一项写一次」吗？**
+外观/启动行为/调试这些项是改完即写；而「窗口尺寸」「上次页面」属于会话状态，切页面和拖动窗口只记在内存里，退出时若有变化才补写一次，避免每次导航都写盘。
 
 **主窗口为什么看不到日志、pid、版本号了？**
 这些属于调试信息，统一收进了调试控制台（`Ctrl+Shift+D`），主窗口只保留导航与页面内容。设置页的「运行时」分组仍然展示环境信息，那是用户主动打开查看的配置页。
