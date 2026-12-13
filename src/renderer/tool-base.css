@@ -38,6 +38,12 @@
   box-sizing: border-box;
 }
 
+/* hidden 属性必须能压过组件自己的 display 规则（UA 的 [hidden] 优先级太低），
+   否则 .tool-foot{display:flex} 之类会让 hidden 形同虚设 */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   padding: 22px 26px 32px;

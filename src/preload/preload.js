@@ -58,6 +58,7 @@ contextBridge.exposeInMainWorld('toolkit', {
   /** 调试控制台（独立子窗口） */
   debug: {
     open: () => unwrap('toolkit:debug-open'),
+    setEnabled: (enabled) => unwrap('toolkit:debug-set-enabled', { enabled }),
     toggle: () => unwrap('toolkit:debug-toggle'),
     close: () => unwrap('toolkit:debug-close'),
     info: () => unwrap('debug:info'),

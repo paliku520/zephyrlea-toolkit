@@ -25,6 +25,8 @@ const pageArg = process.argv.find((arg) => arg.startsWith('--page=')) || process
 const screenshotPage = pageArg ? pageArg.slice(pageArg.indexOf('=') + 1) : null;
 const debugShotArg = process.argv.find((arg) => arg.startsWith('--screenshot-debug='));
 const debugShotPath = debugShotArg ? debugShotArg.slice('--screenshot-debug='.length) : null;
+const clickArg = process.argv.find((arg) => arg.startsWith('--click='));
+const screenshotClick = clickArg ? clickArg.slice('--click='.length) : null;
 
 const BACKGROUND = { dark: '#0f1115', light: '#f4f5f7' };
 
@@ -37,8 +39,8 @@ const manager = new ToolManager({ interpreter });
 
 let settings = null;
 
-// 调试模式：设置项 + --dev 视为开启；运行中改设置会即时更新
-let debugAllowed = Boolean(boot.debug) || isDev;
+// 调试模式：仅本次运行有效，不写配置文件；每次启动都从关闭开始（--dev 除外）
+let debugAllowed = isDev;
 let themeName = resolvedTheme(boot.theme);
 
 /** 把设置变化推给渲染层（主题/缩放由外壳统一下发到 iframe）。 */
@@ -46,15 +48,27 @@ function broadcast(type, payload) {
   if (type === 'appearance' && payload && payload.theme) {
     themeName = resolvedTheme(payload.theme);
   }
-  if (type === 'settings-changed' && payload && payload.debug) {
-    debugAllowed = Boolean(payload.debug.enabled) || isDev;
-  }
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('toolkit:settings-changed', { type, payload });
   }
 }
 
 settings = createSettings({ manager, getWindow: () => mainWindow, log, broadcast });
+
+/** 调试模式只在本次运行有效：切到开启/关闭后立刻广播给外壳，关闭时顺手关掉控制台 */
+function setDebugEnabled(enabled) {
+  const next = Boolean(enabled);
+  if (debugAllowed === next) return next;
+
+  debugAllowed = next;
+  log.info(`调试模式${next ? '已开启' : '已关闭'}（仅本次运行有效）`);
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('toolkit:settings-changed', { type: 'debug-mode', payload: { enabled: next } });
+  }
+  if (!next) debugWindow.closeDebugWindow();
+  return next;
+}
 
 /** Ctrl+Shift+D 开关调试控制台（仅在调试模式开启时可用） */
 function attachDebugShortcut(win) {
@@ -140,7 +154,7 @@ function bootstrap() {
   log.info(`本次日志文件: ${getLogFile()}`);
   log.info(
     `启动配置: 主题=${boot.theme} 缩放=${boot.scale} 单实例=${boot.singleInstance} ` +
-      `记住窗口=${boot.rememberWindow} 恢复上次页面=${boot.restoreLastPage}`,
+      `记住窗口=${boot.rememberWindow} 恢复上次页面=${boot.restoreLastPage} 调试=${debugAllowed}`,
   );
 
   const problems = validateRegistry();
@@ -155,6 +169,7 @@ function bootstrap() {
     getWindow: () => mainWindow,
     devMode: isDev,
     isDebugEnabled: () => debugAllowed,
+    setDebugEnabled,
     getTheme: () => themeName,
   });
 
@@ -224,12 +239,51 @@ function bootstrap() {
           const snapshot = await win.webContents.executeJavaScript(
             `(() => ({
               booted: document.documentElement.dataset.booted || null,
+              debug: document.documentElement.dataset.debug || null,
               active: (document.querySelector('.nav-item.active') || {}).dataset?.navId || null,
               frame: document.getElementById('tool-frame').src.split('/').slice(-2).join('/'),
             }))()`,
           );
-          log.info(`截图前状态: booted=${snapshot.booted} active=${snapshot.active} frame=${snapshot.frame}`);
+          log.info(`截图前状态: booted=${snapshot.booted} debug=${snapshot.debug} active=${snapshot.active} frame=${snapshot.frame}`);
         }
+
+        if (screenshotClick) {
+          // 开发便利：截图前依次点击若干元素（逗号分隔，可穿透 iframe）
+          // 必须等目标 frame 的 readyState=complete，否则页面脚本尚未绑定事件，点击无效
+          const selectorScript = (selector) => `new Promise((resolve) => {
+            let left = 60;
+            const attempt = () => {
+              const el = document.readyState === 'complete' ? document.querySelector(${selector}) : null;
+              if (el) { el.click(); resolve(true); return; }
+              if (--left <= 0) { resolve(false); return; }
+              setTimeout(attempt, 100);
+            };
+            attempt();
+          })`;
+
+          const tryClick = async (selector) => {
+            const script = selectorScript(JSON.stringify(selector));
+            let hit = await win.webContents.executeJavaScript(script).catch(() => false);
+            if (hit) return true;
+
+            const subFrames = win.webContents.mainFrame.framesInSubtree.filter(
+              (frame) => frame !== win.webContents.mainFrame,
+            );
+            for (const frame of subFrames) {
+              const ok = await frame.executeJavaScript(script).catch(() => false);
+              if (ok) return true;
+            }
+            return false;
+          };
+
+          for (const selector of screenshotClick.split(',').map((item) => item.trim()).filter(Boolean)) {
+            const hit = await tryClick(selector);
+            log.info(`截图点击 ${selector}: ${hit ? '成功' : '未找到元素'}`);
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          }
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+
         // 等 iframe 载入并完成首次 RPC，再抓图
         await new Promise((resolve) => setTimeout(resolve, 2800));
         const image = await win.webContents.capturePage();

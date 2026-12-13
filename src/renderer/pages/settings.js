@@ -9,6 +9,8 @@ const els = {
   saveState: document.getElementById('save-state'),
   configPath: document.getElementById('config-path'),
   configMeta: document.getElementById('config-meta'),
+  advancedToggle: document.getElementById('advanced-toggle'),
+  advancedBody: document.getElementById('advanced-body'),
   themeSeg: document.getElementById('theme-seg'),
   scale: document.getElementById('scale'),
   scaleValue: document.getElementById('scale-value'),
@@ -52,7 +54,7 @@ function render(data) {
   els.rememberWindow.checked = data.startup?.rememberWindow !== false;
   els.singleInstance.checked = data.startup?.singleInstance !== false;
   els.restoreLastPage.checked = Boolean(data.startup?.restoreLastPage);
-  els.debugEnabled.checked = data.debug?.enabled === true;
+  if (data.debug) els.debugEnabled.checked = data.debug.enabled === true;
   renderDebugFoot(els.debugEnabled.checked);
 }
 
@@ -92,6 +94,17 @@ async function save(patch, { silent = false } = {}) {
   }
 }
 
+/* ---------------- 高级设置折叠 ---------------- */
+
+function setAdvancedOpen(open) {
+  els.advancedBody.hidden = !open;
+  els.advancedToggle.setAttribute('aria-expanded', String(open));
+}
+
+els.advancedToggle.addEventListener('click', () => {
+  setAdvancedOpen(els.advancedBody.hidden);
+});
+
 /* ---------------- 外观 ---------------- */
 
 els.themeSeg.addEventListener('click', (event) => {
@@ -129,13 +142,14 @@ els.restoreLastPage.addEventListener('change', () => {
 
 els.debugEnabled.addEventListener('change', async () => {
   const enabled = els.debugEnabled.checked;
-  renderDebugFoot(enabled);
   try {
-    await save({ debug: { enabled } });
-    setSaveState(enabled ? '调试模式已开启' : '调试模式已关闭', 'ok');
-  } catch {
+    const result = await window.ToolBridge.shell('app.setDebug', { enabled });
+    renderDebugFoot(result.enabled);
+    setSaveState(result.enabled ? '调试模式已开启（仅本次运行）' : '调试模式已关闭', 'ok');
+  } catch (error) {
     els.debugEnabled.checked = !enabled;
     renderDebugFoot(!enabled);
+    setSaveState(`切换失败：${error.message}`, 'err');
   }
 });
 

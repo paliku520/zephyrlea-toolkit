@@ -16,8 +16,10 @@
   const notificationHandlers = new Set();
   const statusHandlers = new Set();
   const themeHandlers = new Set();
+  const debugHandlers = new Set();
   let seq = 0;
   let toolMeta = null;
+  let debugEnabled = false;
 
   let resolveReady;
   const ready = new Promise((resolve) => {
@@ -36,6 +38,19 @@
     }
   }
 
+  function setDebugMode(enabled) {
+    const next = Boolean(enabled);
+    if (next === debugEnabled) return;
+    debugEnabled = next;
+    for (const handler of debugHandlers) {
+      try {
+        handler(next);
+      } catch (error) {
+        console.error('[ToolBridge] debug handler 异常', error);
+      }
+    }
+  }
+
   window.addEventListener('message', (event) => {
     const data = event.data;
     if (!data || typeof data !== 'object') return;
@@ -43,7 +58,13 @@
     if (data.type === 'toolkit:init') {
       toolMeta = data.tool || null;
       applyTheme(data.theme);
+      setDebugMode(data.debug);
       resolveReady(toolMeta);
+      return;
+    }
+
+    if (data.type === 'toolkit:debug-mode') {
+      setDebugMode(data.enabled);
       return;
     }
 
@@ -126,6 +147,10 @@
     onNotification: (handler) => subscribe(notificationHandlers, handler),
     onStatus: (handler) => subscribe(statusHandlers, handler),
     onTheme: (handler) => subscribe(themeHandlers, handler),
+    onDebugMode: (handler) => subscribe(debugHandlers, handler),
+    get debugEnabled() {
+      return debugEnabled;
+    },
     get theme() {
       return document.documentElement.dataset.theme || 'dark';
     },

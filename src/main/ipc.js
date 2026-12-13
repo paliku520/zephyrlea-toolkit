@@ -46,7 +46,7 @@ function broadcast(channel, payload) {
   }
 }
 
-function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, getTheme }) {
+function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, setDebugEnabled, getTheme }) {
   // 外壳启动时一次性拿到全部静态结构（工具、页面、路由）
   ipcMain.handle('toolkit:registry', () =>
     ok({
@@ -235,6 +235,11 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, ge
     return ok({ open: opened });
   });
 
+  ipcMain.handle('toolkit:debug-set-enabled', (_event, payload) => {
+    const enabled = typeof setDebugEnabled === 'function' ? setDebugEnabled(payload?.enabled) : false;
+    return ok({ enabled });
+  });
+
   ipcMain.handle('toolkit:debug-close', () => {
     debugWindow.closeDebugWindow();
     return ok({ open: false });
@@ -247,7 +252,12 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, ge
   // ---------------- 设置（读写都由系统服务进程负责） ----------------
   ipcMain.handle('toolkit:settings-get', async () => {
     try {
-      return ok(await settings.get());
+      const result = await settings.get();
+      // debug 不进配置文件，这里把会话状态补上，页面拿到的结构保持不变
+      return ok({
+        ...result,
+        data: { ...result.data, debug: { enabled: Boolean(isDebugEnabled && isDebugEnabled()) } },
+      });
     } catch (error) {
       log.error(`读取设置失败: ${error.message || error}`);
       return fail(error);

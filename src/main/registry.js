@@ -39,7 +39,7 @@ const registry = [
     slot: 'footer',
     name: '设置',
     icon: 'sliders',
-    description: '外观、运行时与启动行为',
+    description: '外观与高级设置',
     html: 'src/renderer/pages/settings.html',
   },
 

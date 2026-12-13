@@ -49,75 +49,87 @@
       </div>
     </section>
 
-    <section class="card">
-      <h2>运行时</h2>
-      <dl class="kv" id="runtime-kv"></dl>
-      <div class="row actions">
-        <button class="primary" id="btn-probe" type="button">重新探测</button>
-        <button class="primary" id="btn-restart" type="button">重启全部后端</button>
-        <span class="meta" id="runtime-foot"></span>
-      </div>
-    </section>
+    <section class="card advanced" id="advanced-card">
+      <button class="card-toggle" id="advanced-toggle" type="button" aria-expanded="false" aria-controls="advanced-body">
+        <span class="chevron" aria-hidden="true"></span>
+        <span class="card-toggle-text">
+          <strong>高级设置</strong>
+          <span class="hint">运行时、启动行为、调试</span>
+        </span>
+      </button>
 
-    <section class="card">
-      <h2>启动行为</h2>
-
-      <div class="switch-row">
-        <div class="switch-text">
-          <strong>记住窗口尺寸</strong>
-          <p class="hint">退出时记录窗口大小与位置，下次启动恢复</p>
+      <div class="advanced-body" id="advanced-body" hidden>
+        <div class="group">
+          <h3>运行时</h3>
+          <dl class="kv" id="runtime-kv"></dl>
+          <div class="row actions">
+            <button class="primary" id="btn-probe" type="button">重新探测</button>
+            <button class="primary" id="btn-restart" type="button">重启全部后端</button>
+            <span class="meta" id="runtime-foot"></span>
+          </div>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="rememberWindow" />
-          <span class="track"></span>
-        </label>
-      </div>
 
-      <div class="switch-row">
-        <div class="switch-text">
-          <strong>单实例运行</strong>
-          <p class="hint">再次启动时拉起已有窗口，而不是新开一个实例（下次启动生效）</p>
+        <div class="group">
+          <h3>启动行为</h3>
+
+          <div class="switch-row">
+            <div class="switch-text">
+              <strong>记住窗口尺寸</strong>
+              <p class="hint">退出时记录窗口大小与位置，下次启动恢复</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="rememberWindow" />
+              <span class="track"></span>
+            </label>
+          </div>
+
+          <div class="switch-row">
+            <div class="switch-text">
+              <strong>单实例运行</strong>
+              <p class="hint">再次启动时拉起已有窗口，而不是新开一个实例（下次启动生效）</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="singleInstance" />
+              <span class="track"></span>
+            </label>
+          </div>
+
+          <div class="switch-row">
+            <div class="switch-text">
+              <strong>启动时恢复上次页面</strong>
+              <p class="hint">关闭时记住停留的页面；关闭则每次从主页开始</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="restoreLastPage" />
+              <span class="track"></span>
+            </label>
+          </div>
+
+          <p class="meta" id="config-meta"></p>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="singleInstance" />
-          <span class="track"></span>
-        </label>
-      </div>
 
-      <div class="switch-row">
-        <div class="switch-text">
-          <strong>启动时恢复上次页面</strong>
-          <p class="hint">关闭时记住停留的页面；关闭则每次从主页开始</p>
+        <div class="group">
+          <h3>调试</h3>
+
+          <div class="switch-row">
+            <div class="switch-text">
+              <strong>调试模式</strong>
+              <p class="hint">开启后可用独立调试控制台查看日志、进程与路径，并显示工具运行状态；仅本次运行有效，关闭应用后自动关闭</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="debugEnabled" />
+              <span class="track"></span>
+            </label>
+          </div>
+
+          <div class="row actions">
+            <button class="primary" id="btn-debug" type="button">打开调试控制台</button>
+            <span class="meta" id="debug-foot">调试模式未开启</span>
+          </div>
+
+          <p class="hint">快捷键 Ctrl+Shift+D 可随时开关调试控制台。</p>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="restoreLastPage" />
-          <span class="track"></span>
-        </label>
       </div>
-
-      <p class="meta" id="config-meta"></p>
-    </section>
-
-    <section class="card">
-      <h2>调试</h2>
-
-      <div class="switch-row">
-        <div class="switch-text">
-          <strong>调试模式</strong>
-          <p class="hint">开启后可用独立的调试控制台查看实时日志、进程与路径（主窗口不显示这些信息）</p>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="debugEnabled" />
-          <span class="track"></span>
-        </label>
-      </div>
-
-      <div class="row actions">
-        <button class="primary" id="btn-debug" type="button">打开调试控制台</button>
-        <span class="meta" id="debug-foot">调试模式未开启</span>
-      </div>
-
-      <p class="hint">快捷键 Ctrl+Shift+D 可随时开关调试控制台。</p>
     </section>
 
     <script src="../tool-bridge.js"></script>

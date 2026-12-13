@@ -56,9 +56,6 @@ DEFAULTS: dict = {
         "lastPage": "home",
         "window": {"width": 1180, "height": 780, "x": None, "y": None},
     },
-    "debug": {
-        "enabled": False,
-    },
 }
 
 server = Server(SERVER_NAME, "0.1.0")
@@ -150,19 +147,22 @@ def sanitize_patch(patch: dict) -> dict:
             block["window"] = geom
         clean["startup"] = block
 
-    debug = patch.get("debug")
-    if debug is not None:
-        if not isinstance(debug, dict):
-            raise RpcError("debug 必须是对象", -32602)
-        block = {}
-        if "enabled" in debug:
-            block["enabled"] = _as_bool(debug["enabled"], "debug.enabled")
-        clean["debug"] = block
-
     return clean
 
 
 # ------------------------------------------------------------------ 读写实现
+
+
+def prune(data: dict, template: dict) -> dict:
+    """按模板结构裁剪：丢弃模板里没有的键（如旧版本的 debug 段）。"""
+    result: dict = {}
+    for key, default in template.items():
+        if isinstance(default, dict):
+            raw = data.get(key)
+            result[key] = prune(raw if isinstance(raw, dict) else {}, default)
+        else:
+            result[key] = data.get(key, default)
+    return result
 
 
 def ensure_data_dir() -> None:
@@ -184,7 +184,7 @@ def read_settings() -> tuple[dict, bool, str | None]:
         log.warning("配置文件顶层不是对象，暂用默认值")
         return deep_merge(DEFAULTS, {}), True, "顶层不是 JSON 对象"
 
-    return deep_merge(DEFAULTS, raw), True, None
+    return prune(deep_merge(DEFAULTS, raw), DEFAULTS), True, None
 
 
 def write_settings(data: dict) -> str:
@@ -248,7 +248,7 @@ def settings_set(params: dict) -> dict:
         raise RpcError("patch 为空或没有任何可识别字段", -32602)
 
     current, _, _ = read_settings()
-    updated = deep_merge(current, clean)
+    updated = prune(deep_merge(current, clean), DEFAULTS)
     saved_at = write_settings(updated)
 
     return {

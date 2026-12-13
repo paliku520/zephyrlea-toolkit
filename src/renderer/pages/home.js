@@ -7,6 +7,15 @@ const els = {
 };
 
 const state = { procs: new Map() };
+let debugMode = false;
+
+/** 工具运行状态只在调试模式开启时显示 */
+function applyDebugMode(enabled) {
+  debugMode = Boolean(enabled);
+  for (const foot of els.grid.querySelectorAll('.tool-foot')) {
+    foot.hidden = !debugMode;
+  }
+}
 
 function procFor(toolId) {
   return state.procs.get(toolId) || null;
@@ -78,6 +87,7 @@ function renderCards(tools) {
     els.grid.appendChild(card);
   }
 
+  applyDebugMode(debugMode);
   syncCards();
 }
 
@@ -116,6 +126,7 @@ function applyStatus(list) {
 }
 
 window.ToolBridge.onStatus(applyStatus);
+window.ToolBridge.onDebugMode(applyDebugMode);
 
 els.btnSettings.addEventListener('click', () => {
   window.ToolBridge.shell('app.open', { id: 'settings' }).catch(() => {});
@@ -123,6 +134,8 @@ els.btnSettings.addEventListener('click', () => {
 
 window.ToolBridge.ready.then((tool) => {
   if (tool && tool.name) document.title = tool.name;
+  debugMode = window.ToolBridge.debugEnabled;
+  applyDebugMode(debugMode);
 });
 
 load();

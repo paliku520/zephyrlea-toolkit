@@ -18,6 +18,7 @@ const state = {
   procs: new Map(), // toolId -> { state, pid }
   settings: null,
   theme: 'dark',
+  debug: false, // 调试模式：关闭时不显示任何工具运行状态
 };
 
 const els = {
@@ -72,8 +73,20 @@ function renderNav() {
   els.toolNav.textContent = '';
 
   for (const page of primary) els.pageNavTop.appendChild(makeNavButton(page));
-  for (const tool of state.tools) els.toolNav.appendChild(makeNavButton(tool, { withDot: true }));
+  for (const tool of state.tools) els.toolNav.appendChild(makeNavButton(tool, { withDot: state.debug }));
   for (const page of footer) els.pageNavBottom.appendChild(makeNavButton(page));
+}
+
+/** 调试模式切换：状态点只在调试模式下出现，切完重绘导航保留高亮 */
+function applyDebugMode(enabled) {
+  const next = Boolean(enabled);
+  if (state.debug === next) return;
+  state.debug = next;
+  document.documentElement.dataset.debug = String(next);
+  renderNav();
+  if (state.currentId) highlightNav(state.currentId);
+
+  els.frame.contentWindow?.postMessage({ type: 'toolkit:debug-mode', enabled: next }, '*');
 }
 
 function highlightNav(id) {
@@ -167,6 +180,7 @@ const shellApi = {
   'app.settings.set': ({ patch }) => window.toolkit.settings.set(patch || {}),
   'app.settings.reset': () => window.toolkit.settings.reset(),
   'app.openDebug': () => window.toolkit.debug.open(),
+  'app.setDebug': ({ enabled }) => window.toolkit.debug.setEnabled(enabled),
   'app.open': ({ id }) => {
     selectPage(id);
     return { opened: id };
@@ -190,6 +204,7 @@ window.addEventListener('message', async (event) => {
         tool: { id: entry.id, name: entry.name, description: entry.description || '' },
         theme: state.theme,
         scale: state.settings?.appearance?.scale ?? 1,
+        debug: state.debug,
       },
       '*',
     );
@@ -262,6 +277,7 @@ async function loadSettings() {
   const result = await window.toolkit.settings.get();
   state.settings = result.data;
   applyTheme(result.data.appearance?.theme || 'dark');
+  applyDebugMode(result.data.debug?.enabled === true);
   return result;
 }
 
@@ -272,6 +288,7 @@ function subscribeSettings() {
       state.settings = { ...(state.settings || {}), ...message.payload };
       applyTheme(message.payload.appearance.theme);
     }
+    if (message.type === 'debug-mode') applyDebugMode(message.payload.enabled === true);
     els.frame.contentWindow?.postMessage({ type: 'toolkit:settings', data: message.payload }, '*');
   });
 }
@@ -334,6 +351,7 @@ async function boot() {
   if (startId) selectPage(startId);
 
   // 供自动化（截图/冒烟）判断"启动流程已结束，路由已确定"
+  document.documentElement.dataset.debug = String(state.debug);
   document.documentElement.dataset.booted = '1';
 }
 

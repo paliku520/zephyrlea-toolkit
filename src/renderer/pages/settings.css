@@ -226,9 +226,99 @@ input[type="range"] {
 }
 
 #config-meta {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: 12px;
+  color: var(--text-faint);
+}
+
+/* ---------------- 高级设置（折叠卡片） ---------------- */
+
+.card.advanced {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  margin: 0;
+  padding: 15px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.card-toggle:hover {
+  background: var(--bg-elev-2);
+}
+
+.card-toggle-text {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.card-toggle-text strong {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.card-toggle-text .hint {
+  margin: 0;
+}
+
+.chevron {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-right: 1.7px solid var(--text-faint);
+  border-bottom: 1.7px solid var(--text-faint);
+  transform: rotate(-45deg);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.card-toggle:hover .chevron {
+  border-color: var(--accent);
+}
+
+.card-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(45deg);
+}
+
+.card-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.advanced-body {
+  padding: 2px 18px 18px;
+}
+
+.group + .group {
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+
+.group h3 {
+  margin: 0 0 1px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.advanced-body .switch-row:first-of-type,
+.advanced-body .field:first-of-type {
+  border-top: 0;
 }
 
 button.primary.danger {
