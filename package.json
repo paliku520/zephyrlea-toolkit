@@ -19,7 +19,8 @@
     "version:show": "node scripts/version.js",
     "version:sync": "node scripts/version.js --sync",
     "eol:check": "node scripts/eol.js",
-    "eol:fix": "node scripts/eol.js --fix"
+    "eol:fix": "node scripts/eol.js --fix",
+    "icon:build": "node scripts/icon-build.js"
   },
   "devDependencies": {
     "electron": "^31.0.0"

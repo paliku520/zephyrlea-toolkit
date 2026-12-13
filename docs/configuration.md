@@ -42,7 +42,7 @@
 
 | 部件 | 做法 | 位置 |
 | --- | --- | --- |
-| 标题栏 | 窗口 `frame: false`，侧边栏品牌区与内容顶栏都可拖动；右上角三枚按钮由 DOM 绘制，最大化后图标切成「还原」 | `src/main/window-chrome.js` + `src/renderer/window-titlebar.js` |
+| 标题栏 | 窗口 `frame: false`，单行 40px：左边页面标题 + 描述（`标题 · 描述`），右边自绘三枚系统按钮 + 打开调试控制台 | `src/main/window-chrome.js` + `src/renderer/window-titlebar.js` |
 | 滚动条 | 轨道透明，滑块常驻半透明；滚动时加亮加宽，停下 0.9s 后淡回 | `app.css` / `tool-base.css` / `debug.css` |
 | 下拉框 | 按钮 + 绝对定位弹层，支持方向键、Enter、Esc、点击外部关闭，空间不足时向上翻转 | `src/renderer/ui-select.js` / `.css` |
 
@@ -50,6 +50,11 @@
 
 - **拖动与双击**由系统接管（拖动区命中 `HTCAPTION`），所以双击最大化、边缘贴边吸附、
   `Win` + 方向键都能用，不需要自己写鼠标跟随；关闭按钮仍是正常的关窗流程。
+- **打开调试控制台**按钮在窗口按钮左边：调试模式默认关闭，点它会先自动开启本次会话的调试
+  模式再打开控制台，等同于 `Ctrl+Shift+D`，不用先去设置页。
+- **应用图标**：窗口/任务栏用 `assets/iron-origin.ico`（16/24/32/48/64 走 BMP 条目，
+  128/256 走 PNG 条目，共 7 档），侧边栏品牌区仍用源图 `assets/iron-origin.jpg`。
+  换了源图后执行 `npm run icon:build` 重新生成 ico 即可。
 - 拖动区只标在品牌区和顶栏上，按钮与导航所在的区域是 `no-drag`，否则点击会被当成拖拽。
 - 滚动条「变宽」用透明边框 + `content-box` 实现，滚动条自身宽度不变，不会引起内容重排。
 - 调试控制台窗口用同一套按钮与滚动条（`window-titlebar.js` 两个窗口共用）。

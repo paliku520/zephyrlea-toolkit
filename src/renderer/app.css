@@ -85,16 +85,15 @@ body {
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
   border-radius: 8px;
-  background: linear-gradient(135deg, #4a9eff, #7b5cff);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  background: var(--bg-elev-2);
+  object-fit: cover;
+  /* 深色主题下给图片一圈细边，避免浅色图直接糊在背景上 */
+  box-shadow: 0 0 0 1px var(--border);
+  -webkit-user-drag: none;
 }
 
 .brand-text {
@@ -272,8 +271,10 @@ body {
   align-items: stretch;
   justify-content: space-between;
   gap: 16px;
+  /* 单行标题栏：高度 40px，与调试控制台那条工具条一致 */
+  height: 40px;
   /* 右侧留给窗口按钮，所以右内边距为 0 */
-  padding: 0 0 0 18px;
+  padding: 0 0 0 14px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-elev);
   /* 整条顶栏都是拖动区，按钮单独声明 no-drag */
@@ -283,23 +284,45 @@ body {
 
 .topbar-text {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  /* 用 center 而不是 baseline：容器被拉满 40px，baseline 会把整行顶到上边缘 */
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  padding: 10px 0;
+  overflow: hidden;
 }
 
 .topbar-text h1 {
+  flex: none;
+  max-width: 45%;
   margin: 0;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+/* 描述与标题同行，用分隔点隔开；描述为空时整段不占位 */
 .topbar-text p {
-  margin: 2px 0 0;
-  font-size: 12px;
+  min-width: 0;
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.2;
   color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-text p::before {
+  content: "·";
+  margin-right: 8px;
+  color: var(--text-faint);
+}
+
+.topbar-text p:empty {
+  display: none;
 }
 
 .topbar-actions {
@@ -315,6 +338,30 @@ body {
   align-items: stretch;
   flex: none;
   -webkit-app-region: no-drag;
+}
+
+/* 打开调试控制台：图标比窗口按钮略大，视觉上属于「应用功能」而非系统按钮 */
+.win-btn.console {
+  width: 40px;
+  margin-right: 4px;
+  border-radius: 6px;
+}
+
+.win-btn.console svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.win-btn.console:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.win-btn.console.is-active {
+  color: var(--accent);
 }
 
 .win-btn {

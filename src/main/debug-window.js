@@ -99,6 +99,7 @@ function openDebugWindow({ parent = null, currentTheme = 'dark' } = {}) {
     minHeight: 420,
     parent: parent || undefined,
     backgroundColor: theme === 'light' ? '#ffffff' : '#0f1115',
+    icon: path.join(PROJECT_ROOT, 'assets', 'iron-origin.ico'),
     title: '调试控制台',
     autoHideMenuBar: true,
     show: false,

@@ -48,6 +48,32 @@
   }
 
   /**
+   * 标题栏的「打开调试控制台」按钮。
+   * 调试模式是会话级的、默认关闭，所以点这里直接开启再打开控制台，
+   * 不用先跳设置页——它本来就是个快捷入口。
+   */
+  function initConsoleButton() {
+    const button = document.querySelector('[data-action="console"]');
+    const debug = window.toolkit && window.toolkit.debug;
+    if (!button || !debug) return;
+
+    button.addEventListener('click', async () => {
+      if (button.dataset.busy === '1') return;
+      button.dataset.busy = '1';
+      try {
+        await debug.setEnabled(true);
+        await debug.open();
+        button.classList.add('is-active');
+        setTimeout(() => button.classList.remove('is-active'), 1200);
+      } catch (error) {
+        console.error('[shell] 打开调试控制台失败', error);
+      } finally {
+        delete button.dataset.busy;
+      }
+    });
+  }
+
+  /**
    * 滚动条状态标记：滚动时给 html 打 data-scrolling，停下 900ms 后摘掉，
    * 配合 CSS 让滑块「滚动时短暂加亮加宽、静止后淡回」。
    * scroll 不冒泡，但捕获阶段能收到内部滚动容器的事件，所以用 capture。
@@ -72,6 +98,7 @@
   window.WindowChrome = {
     init() {
       initWindowControls();
+      initConsoleButton();
       watchScrolling();
     },
   };

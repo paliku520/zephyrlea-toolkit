@@ -103,6 +103,7 @@ function createWindow() {
     minWidth: 920,
     minHeight: 620,
     backgroundColor: BACKGROUND[resolvedTheme(boot.theme)],
+    icon: path.join(PROJECT_ROOT, 'assets', 'iron-origin.ico'),
     show: false,
     // 自绘标题栏：去掉系统边框，三枚按钮由渲染层绘制。
     // Windows 上 thickFrame 默认开启，所以边缘拖拽缩放、贴边吸附仍然可用。

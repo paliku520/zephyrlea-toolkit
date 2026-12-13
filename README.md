@@ -41,12 +41,16 @@ npm start                       # 启动应用
 | `npm run version:sync` | 把版本同步进 `package.json`（仅打包前需要） |
 | `npm run eol:check` | 检查工作区换行符是否符合约定（全 CRLF） |
 | `npm run eol:fix` | 就地修正换行符 |
+| `npm run icon:build` | 由 `assets/iron-origin.jpg` 重新生成多尺寸 `iron-origin.ico` |
 
 ## 目录结构
 
 ```
 zephyrlea-toolkit/
 ├── start.bat                  # ★ Windows 一键启动（CRLF，见 .gitattributes）
+├── assets/
+│   ├── iron-origin.jpg        # 图标源图（侧边栏品牌区直接用它）
+│   └── iron-origin.ico        # 多尺寸图标（窗口/任务栏），由 npm run icon:build 生成
 ├── src/
 │   ├── main/                  # 主进程：index 入口、registry ★注册表、settings 门面、
 │   │                          #   python-config 解释器解析、python-bridge 子进程客户端、
@@ -68,6 +72,7 @@ zephyrlea-toolkit/
 ├── logs/                      # 运行日志（gitignore）
 ├── docs/                      # 详细文档（见下节）
 └── scripts/                   # selftest.js 协议自检 / version.js 版本 / eol.js 换行
+                               #   make-icon.js 生成 ico（icon-build.js 负责拉起 Electron）
 ```
 
 ## 文档

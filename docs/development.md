@@ -87,6 +87,20 @@ select.setValue('b'); // 静默设置，不触发 onChange
 | `app.restartAll` | 重启全部后端进程 |
 | `app.setDebug` / `app.openDebug` | 切换调试模式 / 打开调试控制台 |
 
+## 应用图标
+
+图标源图是 `assets/iron-origin.jpg`，多尺寸 `assets/iron-origin.ico` 由脚本生成：
+
+```bash
+npm run icon:build     # 等价于 electron scripts/make-icon.js
+```
+
+- 尺寸固定 16 / 24 / 32 / 48 / 64 / 128 / 256，小尺寸用 BMP 条目保证兼容性，大尺寸用 PNG 条目省体积；
+- 缩放由 Electron 的 `nativeImage.resize({ quality: 'best' })` 完成，不依赖 ImageMagick 或 Pillow；
+- `scripts/icon-build.js` 只是包装一层：清掉 `ELECTRON_RUN_AS_NODE` 再拉起 Electron，
+  否则 `electron xxx.js` 会退化成 Node 运行，拿不到 `nativeImage`；
+- 换图后记得同时更新侧边栏用的 `iron-origin.jpg`（或改 `index.html` 里的引用），窗口图标读的是 ico。
+
 ## 版本号
 
 唯一来源是 **`python/__version__.py`**：
