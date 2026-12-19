@@ -70,6 +70,23 @@ const select = window.UiSelect.create(document.getElementById('my-select'), {
 select.setValue('b'); // 静默设置，不触发 onChange
 ```
 
+**数字输入框的微调按钮**（`src/renderer/number-stepper.js`，样式在 `tool-base.css`）：
+
+Chromium 的原生 spinner 没法换皮，`tool-base.css` 已把 `input[type="number"]` 的原生微调一律隐藏；
+页面只要引入脚本，所有 `input[type="number"]` 会自动在右侧包一层主题色的 ▲▼：
+
+```html
+<script src="../../src/renderer/number-stepper.js"></script>
+```
+
+```html
+<input type="number" min="20" max="400" step="1" value="90" />
+```
+
+- 读输入框自己的 `min` / `max` / `step`，越界自动夹紧，到边界时对应按钮置灰；
+- 点一次走一步，按住 450ms 后连发；改完派发 `input` 与 `change`，页面原有监听不用改；
+- 动态插入的输入框调用 `window.NumberStepper.enhance(input)` 或 `window.NumberStepper.scan(root)`。
+
 **滚动条**：`tool-base.css` 已内置，页面不需要额外引入什么。只要滚动容器的祖先里
 `html` 带 `data-scrolling="1"`，滑块就会加亮加宽；这个标记由 `tool-bridge.js` 自动维护
 （滚动时打上，停止 900ms 后摘掉）。自己写独立页面时若没引 `tool-bridge.js`，可以照抄

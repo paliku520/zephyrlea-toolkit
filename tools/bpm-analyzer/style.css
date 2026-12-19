@@ -1,3 +1,10 @@
+/* 页面做成纵向弹性布局：内容不足一屏时，借物表页脚也贴在视口底部 */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
 .banner {
   display: flex;
   flex-wrap: wrap;
@@ -16,6 +23,45 @@
 .banner strong {
   color: var(--warn);
   font-weight: 600;
+}
+
+/* ---------------- 导入音频 ---------------- */
+
+/* 导入成功后折叠成一行摘要：文件名 + 大小 + 更换按钮 */
+.import-summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.import-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: "Cascadia Code", "Consolas", "Microsoft YaHei Mono", monospace;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.import-size {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+.import-summary .primary {
+  flex: none;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+/* 拖到折叠后的导入卡上同样接收文件 */
+.card.drag {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-card);
 }
 
 /* ---------------- 取文件 ---------------- */
@@ -83,30 +129,16 @@
   align-items: center;
 }
 
-.range-field span {
+/* 只给中间的连接号上色；步进器外层也是 span，不能一把全染灰 */
+.range-field > span {
+  flex: none;
   color: var(--text-faint);
 }
 
-.range-field input[type="number"] {
+/* 输入框外观与自绘微调按钮都在 tool-base.css 里统一定义，这里只管占位与弹性 */
+.range-field .number-stepper {
   flex: 1;
   min-width: 0;
-  padding: 8px 11px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-elev-2);
-  color: var(--text);
-  font: inherit;
-  outline: none;
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out);
-}
-
-.range-field input[type="number"]:hover {
-  border-color: var(--border-strong);
-}
-
-.range-field input[type="number"]:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .actions {
@@ -236,11 +268,11 @@
 }
 
 .credit {
-  margin: 18px 0 0;
-  padding-top: 12px;
+  margin: auto 0 0;
+  padding-top: 10px;
   border-top: 1px solid var(--border-soft);
-  font-size: 11.5px;
-  line-height: 1.7;
+  font-size: 10.5px;
+  line-height: 1.5;
   color: var(--text-faint);
 }
 
@@ -254,10 +286,10 @@
 }
 
 .credit code {
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
   background: var(--code-bg);
   color: var(--code-fg);
   font-family: "Cascadia Code", "Consolas", monospace;
-  font-size: 11px;
+  font-size: 10px;
 }

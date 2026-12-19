@@ -6,6 +6,12 @@ const AUDIO_EXTENSIONS = ['wav', 'flac', 'ogg', 'oga', 'opus', 'mp3', 'aiff', 'a
 const els = {
   capability: document.getElementById('capability'),
   capabilityText: document.getElementById('capability-text'),
+  importCard: document.getElementById('import-card'),
+  importBody: document.getElementById('import-body'),
+  importSummary: document.getElementById('import-summary'),
+  importName: document.getElementById('import-name'),
+  importSize: document.getElementById('import-size'),
+  change: document.getElementById('change'),
   pick: document.getElementById('pick'),
   dropzone: document.getElementById('dropzone'),
   picked: document.getElementById('picked'),
@@ -146,12 +152,28 @@ function renderNotice(data) {
 
 /* ---------------- 文件：对话框与校验都走外壳的 files.* ---------------- */
 
+/** 导入成功后把导入卡折成一行摘要（文件名 + 大小 + 更换按钮）。 */
+function collapseImport(info) {
+  els.importName.textContent = info.path;
+  els.importName.title = info.path;
+  els.importSize.textContent = info.sizeText || '';
+  els.importSummary.hidden = false;
+  els.importBody.hidden = true;
+}
+
+/** 展开拖放区（首次进入、点「更换音频」、或文件不可用时）。 */
+function expandImport() {
+  els.importSummary.hidden = true;
+  els.importBody.hidden = false;
+}
+
 function applyFile(info) {
   if (!info) return;
 
   if (info.ok === false) {
     state.path = null;
     resetResult();
+    expandImport();
     els.picked.textContent = info.reason || '这个文件用不了';
     setStamp(info.reason || '文件不可用', 'error');
     setBusy(false);
@@ -161,6 +183,7 @@ function applyFile(info) {
   state.path = info.path;
   els.picked.textContent = `${info.path}（${info.sizeText}）`;
   els.picked.title = info.path;
+  collapseImport(info);
   resetResult();
   setBusy(false);
   analyse();
@@ -169,6 +192,7 @@ function applyFile(info) {
 async function openFile() {
   if (state.busy) return;
   setStamp('等待选择文件…');
+  // 等对话框这段时间里，折叠状态先别变；用户取消就维持原样
 
   try {
     const info = await window.ToolBridge.shell('files.open', {
@@ -300,22 +324,32 @@ els.pick.addEventListener('click', openFile);
 els.analyse.addEventListener('click', analyse);
 els.export.addEventListener('click', exportJson);
 
+// 「更换音频」：先展开拖放区（取消对话框时保持展开，方便直接拖文件），再弹打开框
+els.change.addEventListener('click', () => {
+  expandImport();
+  openFile();
+});
+
 for (const el of [els.tempoMin, els.tempoMax]) {
   el.addEventListener('change', () => {
     el.value = String(Math.min(400, Math.max(20, Number(el.value) || (el === els.tempoMin ? 90 : 180))));
   });
 }
 
-els.dropzone.addEventListener('dragover', (event) => {
+// 拖放挂在整张导入卡上：折叠成一行摘要后照样能直接拖文件进来
+els.importCard.addEventListener('dragover', (event) => {
   event.preventDefault();
-  els.dropzone.classList.add('drag');
+  els.importCard.classList.add('drag');
 });
 
-els.dropzone.addEventListener('dragleave', () => els.dropzone.classList.remove('drag'));
+els.importCard.addEventListener('dragleave', (event) => {
+  if (event.relatedTarget && els.importCard.contains(event.relatedTarget)) return;
+  els.importCard.classList.remove('drag');
+});
 
-els.dropzone.addEventListener('drop', (event) => {
+els.importCard.addEventListener('drop', (event) => {
   event.preventDefault();
-  els.dropzone.classList.remove('drag');
+  els.importCard.classList.remove('drag');
   const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
   acceptDropped(file);
 });

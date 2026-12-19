@@ -149,6 +149,7 @@ label {
 }
 
 input[type="text"],
+input[type="number"],
 textarea {
   flex: 1;
   width: 100%;
@@ -164,11 +165,13 @@ textarea {
 }
 
 input[type="text"]:hover,
+input[type="number"]:hover,
 textarea:hover {
   border-color: var(--border-strong);
 }
 
 input[type="text"]:focus,
+input[type="number"]:focus,
 textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -271,6 +274,93 @@ button.primary:disabled {
 
 .ok {
   color: var(--ok);
+}
+
+/* ---------------- 数字输入框：自绘微调按钮（替代系统原生 spinner） ----------------
+ * 原生 spinner 在 Chromium 里没法换皮（设 background-image 仍会露出原生白框），
+ * 所以这里一律隐藏，由 number-stepper.js 在输入框右侧包一层自绘 ▲▼。
+ * 页面只要有 <input type="number"> 并引入该脚本即可，样式自动跟随主题。
+ */
+
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.number-stepper {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.number-stepper > input[type="number"] {
+  flex: none;
+  width: 100%;
+  padding-right: 36px;
+}
+
+.number-stepper-btns {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+  flex-direction: column;
+  width: 24px;
+  border-left: 1px solid var(--border-soft);
+  border-radius: 0 7px 7px 0;
+  overflow: hidden;
+}
+
+.number-stepper-btn {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.number-stepper-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.number-stepper-btn:active:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.number-stepper-btn:focus-visible {
+  outline: none;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+}
+
+.number-stepper-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.number-stepper-btn svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ---------------- 滚动条（自绘，所有页面共用） ---------------- */
