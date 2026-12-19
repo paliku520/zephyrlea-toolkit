@@ -1,0 +1,67 @@
+/* 主题化确认对话框：原生 <dialog>.showModal() 弹层，配色与按钮只消费全局基线 */
+
+.ui-confirm {
+  width: min(400px, calc(100vw - 32px));
+  margin: auto;
+  padding: 20px 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: var(--shadow-lift);
+}
+
+.ui-confirm::backdrop {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
+.ui-confirm-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ui-confirm-message {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-dim);
+  white-space: pre-line;
+}
+
+.ui-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.ui-confirm-cancel {
+  flex: none;
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.ui-confirm-cancel:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.ui-confirm-cancel:active {
+  background: var(--bg-hover);
+}
+
+.ui-confirm-cancel:focus-visible {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}

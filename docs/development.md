@@ -100,6 +100,47 @@ Chromium 的原生 spinner 没法换皮，`tool-base.css` 已把 `input[type="nu
 - 点一次走一步，按住 450ms 后连发；改完派发 `input` 与 `change`，页面原有监听不用改；
 - 动态插入的输入框调用 `window.NumberStepper.enhance(input)` 或 `window.NumberStepper.scan(root)`。
 
+**确认对话框**（`src/renderer/ui/confirm-dialog.js`，样式 `confirm-dialog.css`）：
+
+```html
+<link rel="stylesheet" href="../../src/renderer/ui/confirm-dialog.css" />
+<script src="../../src/renderer/ui/confirm-dialog.js"></script>
+```
+
+```js
+const ok = await window.ConfirmDialog.open({
+  title: '分析较长音频？',
+  message: '将分析 0:00–12:30，共 12:30，超过 10 分钟。是否继续？',
+  confirmLabel: '继续分析', // 可省略，默认「确认」
+  cancelLabel: '取消',      // 可省略，默认「取消」
+});
+```
+
+- 基于原生 `<dialog>.showModal()`：自动居中、锁定焦点，Esc 或点击遮罩视为取消；
+- 确认按钮复用 `tool-base.css` 的 `button.primary`，弹层与取消按钮只消费 `theme.css` 令牌；
+- `open()` 返回 `Promise<boolean>`：确认 `true`，取消 / Esc / 点遮罩 `false`。
+
+**悬停提示**（`src/renderer/ui/tooltip.js`，样式 `tooltip.css`）：
+
+```html
+<link rel="stylesheet" href="../../src/renderer/ui/tooltip.css" />
+<script src="../../src/renderer/ui/tooltip.js"></script>
+```
+
+```html
+<button type="button" data-tip="检测引擎&#10;tempogram 看频段包络的重复间隔">?</button>
+```
+
+```js
+window.Tooltip.attach(el, '第一行\n第二行'); // 脚本挂载或更新提示
+window.Tooltip.hide(); // 立即收起（如打开其它浮层前）
+```
+
+- 任意 `[data-tip]` 元素在鼠标悬停或键盘聚焦时显示，纯文本写入，`\n` 按多行渲染；
+- 默认贴在锚点上方，空间不足翻到下方，左右夹在视口边缘内；滚动 / 缩放 / Esc 立即收起；
+- 鼠标移出 / 失焦后延迟 80ms 收起；显示期间自动给锚点补 `aria-describedby`；
+- 浮层 `pointer-events: none` 不拦鼠标；动态节点直接写 `el.dataset.tip = '…'` 即可生效。
+
 **滚动条**：`tool-base.css` 已内置，页面不需要额外引入什么。只要滚动容器的祖先里
 `html` 带 `data-scrolling="1"`，滑块就会加亮加宽；这个标记由 `tool-bridge.js` 自动维护
 （滚动时打上，停止 900ms 后摘掉）。自己写独立页面时若没引 `tool-bridge.js`，可以照抄

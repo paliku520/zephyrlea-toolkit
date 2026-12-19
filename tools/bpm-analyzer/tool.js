@@ -25,6 +25,7 @@ const els = {
   picked: document.getElementById('picked'),
   tempoMin: document.getElementById('tempo-min'),
   tempoMax: document.getElementById('tempo-max'),
+  tempoReset: document.getElementById('tempo-reset'),
   rangeStart: document.getElementById('range-start'),
   rangeEnd: document.getElementById('range-end'),
   analyse: document.getElementById('analyse'),
@@ -55,13 +56,15 @@ const els = {
   trackKnob: document.getElementById('track-knob'),
   time: document.getElementById('time'),
   playerHint: document.getElementById('player-hint'),
+  markStart: document.getElementById('mark-start'),
+  markEnd: document.getElementById('mark-end'),
   audio: document.getElementById('audio'),
-  tip: document.getElementById('ui-tip'),
-  tipText: document.getElementById('ui-tip-text'),
 };
 
 const CONF_RING_RADIUS = 20;
 const CONF_RING_LENGTH = 2 * Math.PI * CONF_RING_RADIUS;
+const TEMPO_DEFAULT_MIN = 90;
+const TEMPO_DEFAULT_MAX = 180;
 
 const state = {
   path: null,
@@ -143,12 +146,14 @@ function summaryValue(data, label) {
   return row ? row.value : '';
 }
 
-/** 候选关系 → 悬停说明文案。 */
+/** 候选关系 → 悬停说明文案（含点击复制提示）。 */
 function candidateTip(item) {
-  const base = `${item.relation}候选 · ${item.bpmText} BPM`;
-  if (item.relation === '半速') return `${base}\n半速候选：实际速度可能是它的两倍`;
-  if (item.relation === '倍速') return `${base}\n倍速候选：实际速度可能是它的一半`;
-  return `${base}\n算法给出的其他可能读数`;
+  const relation = item.relation.endsWith('候选') ? item.relation : `${item.relation}候选`;
+  const base = `${relation} · ${item.bpmText} BPM`;
+  const hint = `点击复制 ${item.bpmText}`;
+  if (item.relation === '半速') return `${base}\n半速候选：实际速度可能是它的两倍\n${hint}`;
+  if (item.relation === '倍速') return `${base}\n倍速候选：实际速度可能是它的一半\n${hint}`;
+  return `${base}\n算法给出的其他可能读数\n${hint}`;
 }
 
 function renderCandidates(items) {
@@ -166,11 +171,13 @@ function renderCandidates(items) {
       sep.setAttribute('aria-hidden', 'true');
       els.candidates.appendChild(sep);
     }
-    const cand = document.createElement('span');
+    const cand = document.createElement('button');
+    cand.type = 'button';
     cand.className = 'cand';
     cand.textContent = item.bpmText;
-    cand.tabIndex = 0;
+    cand.setAttribute('aria-label', `复制候选 BPM ${item.bpmText}`);
     cand.dataset.tip = candidateTip(item);
+    cand.addEventListener('click', () => copyCandidate(item));
     els.candidates.appendChild(cand);
   });
   const unit = document.createElement('span');
@@ -201,7 +208,7 @@ function buildParamRows(data) {
 function renderReading(data) {
   const reading = data.reading;
   els.bpm.textContent = reading.bpmText;
-  state.copyText = reading.copyText || `${reading.bpmText} BPM`;
+  state.copyText = reading.copyText || reading.bpmText;
 
   const percent = reading.confidencePercent;
   const hasConfidence = percent !== null && percent !== undefined;
@@ -235,12 +242,12 @@ function renderNotice(data) {
 
 /* ---------------- 可折叠卡：音频与分析设置收在同一张卡里 ---------------- */
 
-/** 当前分析区间的可读描述：全程 / 0–30 秒 / 10 秒起（≤4 分钟）。 */
+/** 当前分析区间的可读描述：全程 / N 秒起至结尾 / 区间 a–b 秒。 */
 function rangeLabel() {
   const start = Number(els.rangeStart.value) || 0;
   const endText = els.rangeEnd.value.trim();
   if (endText !== '') return `区间 ${start}–${Number(endText)} 秒`;
-  return start > 0 ? `${start} 秒起（≤4 分钟）` : '全程（≤4 分钟）';
+  return start > 0 ? `${start} 秒起至结尾` : '全程';
 }
 
 /**
@@ -289,7 +296,7 @@ function setCollapsed(collapsed) {
   els.setupToggle.setAttribute('aria-expanded', String(!collapsed));
   els.setupToggle.title = collapsed ? '展开' : '收起';
   if (collapsed) updateSetupSummary();
-  else hideTip();
+  else window.Tooltip.hide();
 }
 
 function toggleSetup() {
@@ -349,6 +356,19 @@ function refreshProgress() {
   paintTime(current, Number.isFinite(duration) ? duration : 0);
 }
 
+/** 预览可用时返回音频总时长（秒），否则 null。 */
+function getPreviewDuration() {
+  const duration = els.audio.duration;
+  return Number.isFinite(duration) && duration > 0 ? duration : null;
+}
+
+/** 预览时长未知（解码失败或尚未加载）时禁用「设为起点 / 设为终点」。 */
+function updateMarkButtons() {
+  const ready = getPreviewDuration() !== null;
+  els.markStart.disabled = !ready;
+  els.markEnd.disabled = !ready;
+}
+
 /** 每个音源只提醒一次「无法预览」：loadedmetadata（时长为 NaN）与 error 可能先后触发 */
 let previewWarned = false;
 
@@ -375,6 +395,7 @@ function loadPreview(info) {
   setPlayerHint('');
   paintProgress(0);
   paintTime(0, 0);
+  updateMarkButtons();
 }
 
 /** 文件不可用时收起预览并停掉声音。 */
@@ -386,6 +407,7 @@ function clearPreview() {
   els.play.classList.remove('playing');
   els.playerCard.hidden = true;
   setPlayerHint('');
+  updateMarkButtons();
 }
 
 function togglePlay() {
@@ -488,9 +510,81 @@ async function acceptDropped(file) {
   }
 }
 
+/* ---------------- 按预览进度快速填分析区间 ---------------- */
+
+/**
+ * 当前预览进度取整（秒）。
+ * 起点最多留出 1 秒给分析区间，避免进度贴到文件末尾时起点超出音频时长。
+ */
+function previewMarkSeconds(role) {
+  const duration = getPreviewDuration();
+  if (duration === null) return null;
+  const current = Number(els.audio.currentTime);
+  const rounded = Number.isFinite(current) ? Math.round(current) : 0;
+  const maxSecond = role === 'start' ? Math.max(0, Math.floor(duration - 1)) : Math.floor(duration);
+  return Math.max(0, Math.min(86400, maxSecond, rounded));
+}
+
+function writeRangeInput(input, seconds) {
+  input.value = String(seconds);
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** 写值后展开设置卡并刷新摘要，再把区间输入框滚进视野。 */
+function revealRangeFields() {
+  if (els.setupCard.classList.contains('collapsed')) setCollapsed(false);
+  updateSetupSummary();
+  if (typeof els.rangeStart.scrollIntoView === 'function') {
+    els.rangeStart.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+/**
+ * 按当前预览进度填起点或终点：起点须小于已有终点、终点须大于起点；
+ * 冲突只提示不修改，由用户先调整另一端。
+ */
+function markRange(role) {
+  const seconds = previewMarkSeconds(role);
+  if (seconds === null) return;
+
+  const start = Math.max(0, Number(els.rangeStart.value) || 0);
+  const endText = els.rangeEnd.value.trim();
+
+  if (role === 'start') {
+    if (endText !== '' && Number(endText) <= seconds) {
+      toast(
+        'warning',
+        '未修改分析区间',
+        `当前进度第 ${seconds} 秒不小于终点第 ${Number(endText)} 秒，请先把终点调大或清空终点。`
+      );
+      return;
+    }
+    writeRangeInput(els.rangeStart, seconds);
+    toast(
+      'success',
+      '已设为起点',
+      `第 ${seconds} 秒（${formatTime(seconds)}）${endText === '' ? '，终点自动到结尾' : ''}`
+    );
+    revealRangeFields();
+    return;
+  }
+
+  if (seconds <= start) {
+    toast(
+      'warning',
+      '未修改分析区间',
+      `当前进度第 ${seconds} 秒不大于起点第 ${start} 秒，请先把起点调小或把进度往后拖。`
+    );
+    return;
+  }
+  writeRangeInput(els.rangeEnd, seconds);
+  toast('success', '已设为终点', `第 ${seconds} 秒（${formatTime(seconds)}）`);
+  revealRangeFields();
+}
+
 /* ---------------- 分析 ---------------- */
 
-async function analyse() {
+async function analyse(confirmLong = false) {
   if (!state.path || state.busy) return;
 
   const tempoMin = Number(els.tempoMin.value);
@@ -511,9 +605,29 @@ async function analyse() {
       tempoMin,
       tempoMax,
       startSeconds: rangeStart,
-      // 终点留空 = 自动（后端默认取 4 分钟上限）；填了就必须是数字
+      // 终点留空 = 自动到音频结尾（不限时长）；填了就必须是数字
       endSeconds: rangeEndText === '' ? null : Number(rangeEndText),
+      confirmLong: Boolean(confirmLong),
     });
+
+    if (data.needsConfirm && data.confirm) {
+      // 后端估算区间超过阈值：先让用户确认，确认后带 confirmLong 重新发起
+      setBusy(false);
+      setStamp('等待确认长音频分析');
+      setCollapsed(false);
+      const confirmed = await window.ConfirmDialog.open({
+        title: '分析较长音频？',
+        message: data.confirm.message,
+        confirmLabel: '继续分析',
+        cancelLabel: '取消',
+      });
+      if (confirmed) {
+        await analyse(true);
+      } else {
+        setStamp('已取消长音频分析');
+      }
+      return;
+    }
 
     if (data.found) {
       renderReading(data);
@@ -546,6 +660,19 @@ async function copyBpm() {
   try {
     await window.ToolBridge.shell('clipboard.write', { text });
     toast('success', '已复制 BPM 读数', text);
+  } catch (error) {
+    toast('error', '复制失败', error.message);
+  }
+}
+
+/** 点击候选复制：只写入候选的纯数字（与主读数同样只复制数字）。 */
+async function copyCandidate(item) {
+  const text = item && item.bpmText ? String(item.bpmText) : '';
+  if (!text) return;
+
+  try {
+    await window.ToolBridge.shell('clipboard.write', { text });
+    toast('success', '已复制候选 BPM', text);
   } catch (error) {
     toast('error', '复制失败', error.message);
   }
@@ -609,86 +736,7 @@ async function loadCapabilities() {
   }
 }
 
-/* ---------------- 统一暗色浮层：Tooltip（任意 [data-tip] 元素悬停 / 聚焦） ---------------- */
-
-const tip = { anchor: null, hideTimer: 0 };
-
-function positionTip(anchor) {
-  const gap = 8;
-  const margin = 8;
-  const a = anchor.getBoundingClientRect();
-  els.tip.hidden = false;
-  const t = els.tip.getBoundingClientRect();
-  const width = t.width;
-  const height = t.height;
-
-  let side = 'top';
-  let top = a.top - height - gap;
-  if (top < margin) {
-    side = 'bottom';
-    top = a.bottom + gap;
-  }
-  let left = a.left + a.width / 2 - width / 2;
-  left = Math.min(window.innerWidth - width - margin, Math.max(margin, left));
-
-  els.tip.dataset.side = side;
-  els.tip.style.left = `${Math.round(left)}px`;
-  els.tip.style.top = `${Math.round(Math.max(margin, top))}px`;
-  const arrowX = Math.min(width - 12, Math.max(12, a.left + a.width / 2 - left));
-  els.tip.style.setProperty('--arrow-x', `${Math.round(arrowX)}px`);
-}
-
-function showTip(anchor) {
-  const text = anchor && anchor.dataset ? anchor.dataset.tip : '';
-  if (!text) return;
-  clearTimeout(tip.hideTimer);
-  tip.anchor = anchor;
-  els.tipText.textContent = text;
-  positionTip(anchor);
-  void els.tip.offsetWidth;
-  els.tip.classList.add('is-visible');
-}
-
-function hideTip() {
-  clearTimeout(tip.hideTimer);
-  tip.anchor = null;
-  els.tip.classList.remove('is-visible');
-  els.tip.hidden = true;
-}
-
-function scheduleHideTip() {
-  clearTimeout(tip.hideTimer);
-  tip.hideTimer = setTimeout(hideTip, 80);
-}
-
-document.addEventListener('mouseover', (event) => {
-  const anchor = event.target instanceof Element ? event.target.closest('[data-tip]') : null;
-  if (!anchor) return;
-  if (anchor === tip.anchor) {
-    clearTimeout(tip.hideTimer);
-    return;
-  }
-  showTip(anchor);
-});
-
-document.addEventListener('mouseout', (event) => {
-  if (!tip.anchor) return;
-  const to = event.relatedTarget;
-  if (to instanceof Node && tip.anchor.contains(to)) return;
-  scheduleHideTip();
-});
-
-document.addEventListener('focusin', (event) => {
-  const anchor = event.target instanceof Element ? event.target.closest('[data-tip]') : null;
-  if (anchor) showTip(anchor);
-});
-
-document.addEventListener('focusout', (event) => {
-  const anchor = event.target instanceof Element ? event.target.closest('[data-tip]') : null;
-  if (anchor && anchor === tip.anchor) scheduleHideTip();
-});
-
-/* ---------------- 完整参数 Popover：悬停或点击 ⓘ 触发 ---------------- */
+/* ---------------- 完整参数 Popover：悬停或点击 ⓘ 触发（悬停提示走公共 ui/tooltip） ---------------- */
 
 const pop = { pinned: false, hideTimer: 0 };
 
@@ -721,7 +769,7 @@ function positionPop() {
 function openPop(pin) {
   clearTimeout(pop.hideTimer);
   if (pin) pop.pinned = true;
-  hideTip();
+  window.Tooltip.hide();
   if (els.paramsPop.hidden) positionPop();
   void els.paramsPop.offsetWidth;
   els.paramsPop.classList.add('is-visible');
@@ -762,29 +810,29 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   closePop(true);
-  hideTip();
+  window.Tooltip.hide();
 });
 
-// 浮层是 fixed 定位：滚动 / 改变窗口大小时重新贴回触发元素
+// 浮层是 fixed 定位：滚动 / 改变窗口大小时重新贴回触发元素（悬停提示的收起由 ui/tooltip 负责）
 window.addEventListener(
   'scroll',
   () => {
     if (!els.paramsPop.hidden) positionPop();
-    hideTip();
   },
   true
 );
 window.addEventListener('resize', () => {
   if (!els.paramsPop.hidden) positionPop();
-  hideTip();
 });
 
 /* ---------------- 事件 ---------------- */
 
 els.pick.addEventListener('click', openFile);
-els.analyse.addEventListener('click', analyse);
+els.analyse.addEventListener('click', () => analyse());
 els.export.addEventListener('click', exportJson);
 els.copyBpm.addEventListener('click', copyBpm);
+els.markStart.addEventListener('click', () => markRange('start'));
+els.markEnd.addEventListener('click', () => markRange('end'));
 
 /* ---------------- 播放器事件 ---------------- */
 
@@ -792,6 +840,7 @@ els.play.addEventListener('click', togglePlay);
 
 els.audio.addEventListener('loadedmetadata', () => {
   refreshProgress();
+  updateMarkButtons();
   if (els.setupCard.classList.contains('collapsed')) updateSetupSummary();
   if (!Number.isFinite(els.audio.duration)) {
     const hint = '这个格式无法在页内预览，但仍可以分析。';
@@ -820,8 +869,11 @@ els.audio.addEventListener('ended', () => {
   refreshProgress();
 });
 
+els.audio.addEventListener('durationchange', updateMarkButtons);
+
 els.audio.addEventListener('error', () => {
   if (!els.audio.getAttribute('src')) return;
+  updateMarkButtons();
   els.play.classList.remove('playing');
   const hint = '这个格式无法在页内预览（解码失败），但仍可以分析。';
   setPlayerHint(hint, 'error');
@@ -880,11 +932,46 @@ els.change.addEventListener('click', openFile);
 // 点标题栏任意位置（含右侧箭头）展开 / 收起设置卡
 els.setupHead.addEventListener('click', toggleSetup);
 
+/** 节拍范围是否已是默认 90–180 BPM。 */
+function isDefaultTempoRange() {
+  return (
+    Number(els.tempoMin.value) === TEMPO_DEFAULT_MIN && Number(els.tempoMax.value) === TEMPO_DEFAULT_MAX
+  );
+}
+
+function updateTempoResetState() {
+  els.tempoReset.disabled = isDefaultTempoRange();
+}
+
+/** 一键恢复默认节拍范围 90–180 BPM，并刷新摘要与 Toast 反馈。 */
+function resetTempoRange() {
+  if (isDefaultTempoRange()) {
+    updateTempoResetState();
+    return;
+  }
+  els.tempoMin.value = String(TEMPO_DEFAULT_MIN);
+  els.tempoMax.value = String(TEMPO_DEFAULT_MAX);
+  els.tempoMin.dispatchEvent(new Event('change', { bubbles: true }));
+  els.tempoMax.dispatchEvent(new Event('change', { bubbles: true }));
+  updateTempoResetState();
+  if (els.setupCard.classList.contains('collapsed')) updateSetupSummary();
+  toast('success', '已恢复默认节拍范围', `${TEMPO_DEFAULT_MIN}–${TEMPO_DEFAULT_MAX} BPM`);
+}
+
 for (const el of [els.tempoMin, els.tempoMax]) {
   el.addEventListener('change', () => {
-    el.value = String(Math.min(400, Math.max(20, Number(el.value) || (el === els.tempoMin ? 90 : 180))));
+    el.value = String(
+      Math.min(
+        400,
+        Math.max(20, Number(el.value) || (el === els.tempoMin ? TEMPO_DEFAULT_MIN : TEMPO_DEFAULT_MAX))
+      )
+    );
+    updateTempoResetState();
   });
+  el.addEventListener('input', updateTempoResetState);
 }
+els.tempoReset.addEventListener('click', resetTempoRange);
+updateTempoResetState();
 
 // 分析区间：起点必填（默认 0），终点允许留空（自动）；只做非负与整数夹紧，大小关系交给后端校验
 els.rangeStart.addEventListener('change', () => {

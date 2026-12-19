@@ -52,6 +52,8 @@
 | 置顶图钉 | 只出现在调试控制台，切换窗口置顶（`normal` 级别），置顶时整枚按钮高亮 | `src/main/window-chrome.js` + `debug.html` |
 | 滚动条 | 轨道透明，滑块常驻半透明；滚动时加亮加宽，停下 0.9s 后淡回 | `app.css` / `tool-base.css` / `debug.css` |
 | 下拉框 | 按钮 + 绝对定位弹层，支持方向键、Enter、Esc、点击外部关闭，空间不足时向上翻转 | `src/renderer/ui/ui-select.js` / `.css` |
+| 确认对话框 | 原生 `<dialog>.showModal()` 居中弹层，Esc / 点遮罩取消，确认复用主按钮基线 | `src/renderer/ui/confirm-dialog.js` / `.css` |
+| 悬停提示 | 任意 `[data-tip]` 元素 hover / focus 显示，上方优先、不足翻下、左右夹在视口内，支持多行文本 | `src/renderer/ui/tooltip.js` / `.css` |
 
 几点行为说明：
 

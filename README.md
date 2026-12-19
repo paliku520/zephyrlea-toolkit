@@ -64,7 +64,7 @@ zephyrlea-toolkit/
 │   └── renderer/              # 外壳 index.html / app.js / app.css、theme.css ★主题令牌唯一来源、
 │                              #   tool-base.css 公共基础与组件基线、icons.js、tool-bridge.js、
 │                              #   debug.*、pages/{home,settings}、window-titlebar.js 标题栏按钮、
-│                              #   ui/ 共享控件（ui-select.js/.css、number-stepper.js）
+│                              #   ui/ 共享控件（ui-select.js/.css、number-stepper.js、confirm-dialog.js/.css、tooltip.js/.css）
 ├── python/
 │   ├── __version__.py         # ★ 版本号唯一来源（改版本只改这里）
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座

@@ -9,6 +9,8 @@
     <title>BPM 测试</title>
     <link rel="stylesheet" href="../../src/renderer/tool-base.css" />
     <link rel="stylesheet" href="../../src/renderer/ui/ui-select.css" />
+    <link rel="stylesheet" href="../../src/renderer/ui/confirm-dialog.css" />
+    <link rel="stylesheet" href="../../src/renderer/ui/tooltip.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -57,9 +59,16 @@
 
         <div class="options">
           <div class="field">
-            <label for="engine-host">检测引擎</label>
+            <div class="field-head">
+              <label for="engine-host">检测引擎</label>
+              <button
+                class="field-help"
+                type="button"
+                data-tip="检测引擎&#10;tempogram 看频段包络的重复间隔；peaks 数最强峰值的间距。"
+                aria-label="检测引擎说明"
+              >?</button>
+            </div>
             <div class="ui-select" id="engine-host"></div>
-            <p class="field-hint">tempogram 看频段包络的重复间隔；peaks 数最强峰值的间距。</p>
           </div>
           <div class="field">
             <label for="tempo-min">节拍范围（BPM）</label>
@@ -67,16 +76,24 @@
               <input type="number" id="tempo-min" min="20" max="400" step="1" value="90" />
               <span>–</span>
               <input type="number" id="tempo-max" min="20" max="400" step="1" value="180" />
+              <button class="btn-ghost range-reset" id="tempo-reset" type="button" disabled>恢复默认</button>
             </div>
           </div>
           <div class="field">
-            <label for="range-start">分析区间（秒）</label>
+            <div class="field-head">
+              <label for="range-start">分析区间（秒）</label>
+              <button
+                class="field-help"
+                type="button"
+                data-tip="分析区间&#10;终点留空 = 自动到音频结尾（不限时长）；填了终点就只分析这一段，超过 10 分钟会先确认。"
+                aria-label="分析区间说明"
+              >?</button>
+            </div>
             <div class="range-field">
               <input type="number" id="range-start" min="0" max="86400" step="1" value="0" />
               <span>–</span>
               <input type="number" id="range-end" min="0" max="86400" step="1" placeholder="自动" />
             </div>
-            <p class="field-hint">终点留空 = 自动到结尾（最多 4 分钟）；填了终点就只分析这一段。</p>
           </div>
         </div>
 
@@ -107,6 +124,11 @@
           <b class="player-knob" id="track-knob"></b>
         </div>
         <span class="player-time" id="time">0:00 / 0:00</span>
+      </div>
+      <div class="player-marks">
+        <span class="player-marks-hint">按当前预览进度：</span>
+        <button class="mark-btn" id="mark-start" type="button" disabled>设为起点</button>
+        <button class="mark-btn" id="mark-end" type="button" disabled>设为终点</button>
       </div>
       <p class="meta player-hint" id="player-hint"></p>
       <audio id="audio" preload="metadata"></audio>
@@ -183,11 +205,6 @@
       （Apache-2.0）官方移植版 <code>realtime-bpm-analyzer</code>；本页只做解码与展示，不修改算法。
     </footer>
 
-    <div class="float-tip" id="ui-tip" role="tooltip" hidden>
-      <span class="float-arrow" aria-hidden="true"></span>
-      <span id="ui-tip-text"></span>
-    </div>
-
     <div class="float-pop" id="params-pop" role="dialog" aria-label="完整参数" hidden>
       <span class="float-arrow" aria-hidden="true"></span>
       <dl class="pop-kv" id="params-list"></dl>
@@ -195,6 +212,8 @@
 
     <script src="../../src/renderer/ui/ui-select.js"></script>
     <script src="../../src/renderer/ui/number-stepper.js"></script>
+    <script src="../../src/renderer/ui/confirm-dialog.js"></script>
+    <script src="../../src/renderer/ui/tooltip.js"></script>
     <script src="../../src/renderer/tool-bridge.js"></script>
     <script src="tool.js"></script>
   </body>

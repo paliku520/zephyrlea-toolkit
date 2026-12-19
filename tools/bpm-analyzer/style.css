@@ -255,11 +255,43 @@
   min-width: 0;
 }
 
-.field-hint {
-  margin: 8px 0 0;
-  font-size: 12px;
+/* 字段标签 + 帮助问号：详细说明收进悬停提示（ui/tooltip） */
+.field-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.field-head label {
+  margin-bottom: 0;
+}
+
+.field-help {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: transparent;
   color: var(--text-faint);
-  line-height: 1.5;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: help;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.field-help:hover,
+.field-help:focus-visible {
+  outline: none;
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .range-field {
@@ -278,6 +310,11 @@
 .range-field .number-stepper {
   flex: 1;
   min-width: 0;
+}
+
+/* 节拍范围右侧「恢复默认」：外观继承 .btn-ghost，仅把高度对齐输入框 */
+.range-reset.btn-ghost {
+  padding: 6px 10px;
 }
 
 .actions {
@@ -509,7 +546,7 @@
   color: var(--text-faint);
 }
 
-/* 候选读数：低对比灰字 + 极淡 pill */
+/* 候选读数：低对比灰字 + 极淡 pill；按钮形式支持点击/键盘复制 */
 .candidates {
   display: flex;
   flex-wrap: wrap;
@@ -533,13 +570,15 @@
 
 .cand {
   padding: 1px 6px;
+  border: 0;
   border-radius: 4px;
   background: var(--bg-elev-2);
   color: var(--text-dim);
   font-family: var(--mono);
   font-size: 12px;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
-  cursor: default;
+  cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
   outline: none;
 }
@@ -552,6 +591,11 @@
 
 .cand:focus-visible {
   box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.cand:active {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .cand-sep {
@@ -784,6 +828,56 @@
   color: var(--err);
 }
 
+/* 按当前预览进度快速填分析区间：轻量描边小按钮 */
+.player-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.player-marks-hint {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.mark-btn {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.mark-btn:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mark-btn:active:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.mark-btn:focus-visible {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  color: var(--text);
+}
+
+.mark-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* ---------------- 借物表 ---------------- */
 
 .credit {
@@ -814,14 +908,16 @@
   font-size: 12px;
 }
 
-/* ---------------- 统一浮层：Tooltip / Popover（跟随全局主题令牌） ---------------- */
+/* ---------------- 完整参数 Popover（跟随全局主题令牌；悬停提示见公共 ui/tooltip.css） ---------------- */
 
-.float-tip,
 .float-pop {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 90;
+  width: 372px;
+  max-width: calc(100vw - 24px);
+  padding: 12px 16px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--bg-elev-2);
@@ -829,38 +925,20 @@
   box-shadow: var(--shadow-lift);
   opacity: 0;
   transition: opacity 120ms ease, transform 120ms ease;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
-.float-tip[data-side="top"],
 .float-pop[data-side="top"] {
   transform: translateY(3px);
 }
 
-.float-tip[data-side="bottom"],
 .float-pop[data-side="bottom"] {
   transform: translateY(-3px);
 }
 
-.float-tip.is-visible,
 .float-pop.is-visible {
   opacity: 1;
   transform: none;
-}
-
-.float-tip {
-  max-width: 320px;
-  padding: 8px 12px;
-  font-size: 12px;
-  line-height: 1.6;
-  white-space: pre-line;
-}
-
-.float-pop {
-  width: 372px;
-  max-width: calc(100vw - 24px);
-  padding: 12px 16px;
-  pointer-events: auto;
 }
 
 .float-arrow {
@@ -874,13 +952,11 @@
   border-top: 1px solid var(--border-strong);
 }
 
-.float-tip[data-side="top"] > .float-arrow,
 .float-pop[data-side="top"] > .float-arrow {
   bottom: -5px;
   transform: rotate(225deg);
 }
 
-.float-tip[data-side="bottom"] > .float-arrow,
 .float-pop[data-side="bottom"] > .float-arrow {
   top: -5px;
   transform: rotate(45deg);

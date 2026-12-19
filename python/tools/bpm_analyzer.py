@@ -31,8 +31,9 @@ server = Server("bpm-analyzer")
 ENGINES = ("tempogram", "peaks")
 DEFAULT_TEMPO_MIN = 90
 DEFAULT_TEMPO_MAX = 180
-DEFAULT_MAX_SECONDS = 240
 MIN_SECONDS = 1.0
+# 单次分析区间超过这个时长就先让用户确认，避免长时间等待/大内存占用；不是硬上限
+LONG_ANALYSIS_SECONDS = 600
 # 最近一次分析结果：导出时直接复用，不必让页面把整包数据回传
 _LAST: dict = {}
 
@@ -87,10 +88,34 @@ def _decoder_name() -> str:
         return "wave"
 
 
-def _plan_range(duration: float, start_seconds: float, end_seconds: float | None, max_seconds: float) -> tuple[float, float]:
+def _probe_duration(path: pathlib.Path) -> float:
+    """只读音频元数据拿总时长，不做解码；用于分析前的长区间确认。"""
+    if _decoder_name() == "soundfile":
+        import soundfile as sf  # type: ignore
+
+        try:
+            return float(sf.info(str(path)).duration)
+        except Exception as exc:
+            raise RpcError(f"无法识别这个音频文件：{exc}", -32602) from exc
+
+    import wave
+
+    try:
+        with wave.open(str(path), "rb") as handle:
+            sample_rate = handle.getframerate()
+            return handle.getnframes() / sample_rate if sample_rate else 0.0
+    except Exception as exc:
+        raise RpcError(
+            "缺少 soundfile，当前只能用标准库解码 WAV；"
+            f"其它格式请执行 pip install -r python/requirements.txt（{exc}）",
+            -32603,
+        ) from exc
+
+
+def _plan_range(duration: float, start_seconds: float, end_seconds: float | None) -> tuple[float, float]:
     """把用户给的时间范围换算成实际分析的 [start, end]（秒）；越界夹到音频时长内。
 
-    end_seconds 为 None 表示「终点留空」：从起点自动往后取 max_seconds 秒，不超过音频结尾。
+    end_seconds 为 None 表示「终点留空」：从起点一直分析到音频结尾，不设时长上限。
     """
     if duration <= 0:
         raise RpcError("音频时长无效（0 秒）", -32602)
@@ -103,7 +128,7 @@ def _plan_range(duration: float, start_seconds: float, end_seconds: float | None
         )
 
     if end_seconds is None:
-        end = min(duration, start + max_seconds)
+        end = duration
     else:
         end = min(duration, float(end_seconds))
 
@@ -114,8 +139,8 @@ def _plan_range(duration: float, start_seconds: float, end_seconds: float | None
     return start, end
 
 
-def _decode(path: pathlib.Path, start_seconds: float, end_seconds: float | None, max_seconds: float):
-    """解码成单声道 float32 采样（-1..1），只取 [start, end] 区间；end 留空按 max_seconds 自动截取。"""
+def _decode(path: pathlib.Path, start_seconds: float, end_seconds: float | None):
+    """解码成单声道 float32 采样（-1..1），只取 [start, end] 区间；end 留空则到音频结尾。"""
     np = _import_numpy()
 
     if _decoder_name() == "soundfile":
@@ -129,7 +154,7 @@ def _decode(path: pathlib.Path, start_seconds: float, end_seconds: float | None,
         sample_rate = int(info.samplerate)
         duration = float(info.duration)
         total_frames = int(round(duration * sample_rate))
-        start_s, end_s = _plan_range(duration, start_seconds, end_seconds, max_seconds)
+        start_s, end_s = _plan_range(duration, start_seconds, end_seconds)
 
         start_frame = int(round(start_s * sample_rate))
         end_frame = min(total_frames, int(round(end_s * sample_rate)))
@@ -170,7 +195,7 @@ def _decode(path: pathlib.Path, start_seconds: float, end_seconds: float | None,
             sample_rate = handle.getframerate()
             total_frames = handle.getnframes()
             duration = total_frames / sample_rate if sample_rate else 0.0
-            start_s, end_s = _plan_range(duration, start_seconds, end_seconds, max_seconds)
+            start_s, end_s = _plan_range(duration, start_seconds, end_seconds)
             start_frame = int(round(start_s * sample_rate))
             end_frame = min(total_frames, int(round(end_s * sample_rate)))
             handle.setpos(min(start_frame, total_frames))
@@ -309,10 +334,6 @@ def analyze(params: dict) -> dict:
     if not 20 <= tempo_min < tempo_max <= 400:
         raise RpcError("节拍范围需要满足 20 ≤ 最小 < 最大 ≤ 400", -32602)
 
-    max_seconds = float(params.get("maxSeconds") or DEFAULT_MAX_SECONDS)
-    if max_seconds <= 0:
-        raise RpcError("maxSeconds 必须大于 0", -32602)
-
     try:
         start_seconds = float(params.get("startSeconds") or 0)
     except (TypeError, ValueError):
@@ -333,8 +354,28 @@ def analyze(params: dict) -> dict:
 
     analyze_channel_data, library_version = _import_analyzer()
 
+    # 分析前先只读元数据估算实际区间：超长且尚未确认时直接返回，由页面弹确认框
+    duration = _probe_duration(path)
+    plan_start, plan_end = _plan_range(duration, start_seconds, end_seconds)
+    planned_seconds = plan_end - plan_start
+    if planned_seconds > LONG_ANALYSIS_SECONDS and not bool(params.get("confirmLong")):
+        return {
+            "needsConfirm": True,
+            "confirm": {
+                "analyzedSeconds": round(planned_seconds, 2),
+                "analyzedText": _mmss(planned_seconds),
+                "rangeText": f"{_mmss(plan_start)}–{_mmss(plan_end)}",
+                "thresholdText": _mmss(LONG_ANALYSIS_SECONDS),
+                "message": (
+                    f"将分析 {_mmss(plan_start)}–{_mmss(plan_end)}，共 {_mmss(planned_seconds)}，"
+                    f"超过 {LONG_ANALYSIS_SECONDS // 60} 分钟。"
+                    "大区间需要更长的计算时间并占用更多内存，是否继续？"
+                ),
+            },
+        }
+
     started = time.perf_counter()
-    samples, sample_rate, meta = _decode(path, start_seconds, end_seconds, max_seconds)
+    samples, sample_rate, meta = _decode(path, start_seconds, end_seconds)
     decode_elapsed = time.perf_counter() - started
 
     analyzed_seconds = len(samples) / sample_rate if sample_rate else 0.0
@@ -437,7 +478,7 @@ def analyze(params: dict) -> dict:
         "found": True,
         "reading": {
             "bpmText": _bpm_text(float(reading.bpm)),
-            "copyText": f"{_bpm_text(float(reading.bpm))} BPM",
+            "copyText": _bpm_text(float(reading.bpm)),
             "bpm": round(float(reading.bpm), 2),
             "bpmExact": round(float(getattr(reading, "bpm_exact", reading.bpm)), 2),
             "confidenceText": confidence_text,
