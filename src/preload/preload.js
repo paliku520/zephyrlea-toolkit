@@ -79,6 +79,11 @@ contextBridge.exposeInMainWorld('toolkit', {
     save: (options) => unwrap('toolkit:files-save', options || {}),
   },
 
+  /** 剪贴板：只开放写文本，页面通过外壳白名单 clipboard.write 调用 */
+  clipboard: {
+    write: (text) => unwrap('toolkit:clipboard-write', { text }),
+  },
+
   /** 调试控制台（独立子窗口） */
   debug: {
     open: () => unwrap('toolkit:debug-open'),

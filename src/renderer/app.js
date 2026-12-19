@@ -246,6 +246,12 @@ const shellApi = {
     return window.toolkit.files.save({ title, extensions, suggestedName, defaultPath });
   },
   'files.write': (params) => window.toolkit.invoke('system', 'file.write', params || {}),
+
+  /* ---------------- 剪贴板 ----------------
+   * 只写文本：clipboard.write({ text }) → { copied, length }
+   * 页面照例用 ToolBridge.shell('clipboard.write', { text })，配合 ToolBridge.toast() 给反馈。
+   */
+  'clipboard.write': (params) => window.toolkit.clipboard.write(String(params?.text ?? '')),
 };
 
 window.addEventListener('message', async (event) => {

@@ -116,6 +116,16 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
     }
   });
 
+  /* ---------------- 剪贴板 ---------------- */
+
+  // 工具页只写文本：统一走主进程 clipboard，页面不需要焦点，也不依赖浏览器权限
+  ipcMain.handle('toolkit:clipboard-write', (_event, payload) => {
+    const text = payload && typeof payload.text === 'string' ? payload.text : '';
+    if (!text) return fail({ message: '没有可复制的内容', code: 'EEMPTY' });
+    clipboard.writeText(text);
+    return ok({ copied: true, length: text.length });
+  });
+
   ipcMain.handle('toolkit:runtime', async () => {
     const interpreter = manager.interpreter;
     const probe = await probeVersion(interpreter);

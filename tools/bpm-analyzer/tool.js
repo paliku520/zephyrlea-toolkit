@@ -23,10 +23,13 @@ const els = {
   picked: document.getElementById('picked'),
   tempoMin: document.getElementById('tempo-min'),
   tempoMax: document.getElementById('tempo-max'),
+  rangeStart: document.getElementById('range-start'),
+  rangeEnd: document.getElementById('range-end'),
   analyse: document.getElementById('analyse'),
   stamp: document.getElementById('stamp'),
   resultCard: document.getElementById('result-card'),
   bpm: document.getElementById('bpm'),
+  copyBpm: document.getElementById('copy-bpm'),
   conf: document.getElementById('conf'),
   confMeter: document.getElementById('conf-meter'),
   confBar: document.getElementById('conf-bar'),
@@ -56,6 +59,7 @@ const state = {
   result: null,
   dragging: false,
   file: null,
+  copyText: null,
 };
 
 /** Toast 提示（外壳右下角渲染）；页面原有戳记照旧，这里只做结果叠加 */
@@ -70,16 +74,6 @@ const engineSelect = window.UiSelect.create(document.getElementById('engine-host
     { value: 'peaks', label: 'peaks（5.x）' },
   ],
   value: 'tempogram',
-});
-
-const limitSelect = window.UiSelect.create(document.getElementById('limit-host'), {
-  options: [
-    { value: '240', label: '前 4 分钟（默认）' },
-    { value: '120', label: '前 2 分钟' },
-    { value: '60', label: '前 1 分钟' },
-    { value: '3600', label: '整首（较慢）' },
-  ],
-  value: '240',
 });
 
 function paintStamp(target, text, tone) {
@@ -108,6 +102,7 @@ function resetResult() {
   els.resultCard.hidden = true;
   els.noticeCard.hidden = true;
   state.result = null;
+  state.copyText = null;
   els.export.disabled = true;
   setExportStamp('');
 }
@@ -143,6 +138,7 @@ function renderCandidates(items) {
 function renderReading(data) {
   const reading = data.reading;
   els.bpm.textContent = reading.bpmText;
+  state.copyText = reading.copyText || `${reading.bpmText} BPM`;
   els.conf.textContent = reading.confidenceText;
 
   const percent = reading.confidencePercent;
@@ -174,22 +170,25 @@ function renderNotice(data) {
 
 /* ---------------- 可折叠卡：音频与分析设置收在同一张卡里 ---------------- */
 
-function limitLabel() {
-  const labels = { '240': '前 4 分钟', '120': '前 2 分钟', '60': '前 1 分钟', '3600': '整首' };
-  return labels[limitSelect.getValue()] || '';
+/** 当前分析区间的可读描述：全程 / 0–30 秒 / 10 秒起（≤4 分钟）。 */
+function rangeLabel() {
+  const start = Number(els.rangeStart.value) || 0;
+  const endText = els.rangeEnd.value.trim();
+  if (endText !== '') return `区间 ${start}–${Number(endText)} 秒`;
+  return start > 0 ? `${start} 秒起（≤4 分钟）` : '全程（≤4 分钟）';
 }
 
 /**
  * 收起时显示的一行摘要，分两段：
  *   summary-name   文件名（可被省略号截断）
- *   summary-params 大小 · 引擎 · 节拍范围 · 最多分析 · 读数（不收缩，永远完整可见）
+ *   summary-params 大小 · 引擎 · 节拍范围 · 分析区间 · 读数（不收缩，永远完整可见）
  * 这样文件名再长也不会把 BPM 范围挤掉。
  */
 function updateSetupSummary() {
   const name = state.file ? state.file.name : '尚未选择音频';
   const params = [];
   if (state.file && state.file.sizeText) params.push(state.file.sizeText);
-  params.push(engineSelect.getValue(), `${els.tempoMin.value}–${els.tempoMax.value} BPM`, limitLabel());
+  params.push(engineSelect.getValue(), `${els.tempoMin.value}–${els.tempoMax.value} BPM`, rangeLabel());
   if (state.result) {
     const reading = state.result.found ? state.result.reading : null;
     params.push(reading ? `读数 ${reading.bpmText} BPM` : '未检出节拍');
@@ -413,6 +412,8 @@ async function analyse() {
 
   const tempoMin = Number(els.tempoMin.value);
   const tempoMax = Number(els.tempoMax.value);
+  const rangeStart = Math.max(0, Number(els.rangeStart.value) || 0);
+  const rangeEndText = els.rangeEnd.value.trim();
 
   resetResult();
   setBusy(true);
@@ -426,7 +427,9 @@ async function analyse() {
       engine: engineSelect.getValue(),
       tempoMin,
       tempoMax,
-      maxSeconds: Number(limitSelect.getValue()),
+      startSeconds: rangeStart,
+      // 终点留空 = 自动（后端默认取 4 分钟上限）；填了就必须是数字
+      endSeconds: rangeEndText === '' ? null : Number(rangeEndText),
     });
 
     if (data.found) {
@@ -451,6 +454,20 @@ async function analyse() {
   }
 }
 
+/* ---------------- 快捷复制（剪贴板走外壳 clipboard.write，反馈用 Toast） ---------------- */
+
+async function copyBpm() {
+  const text = state.copyText;
+  if (!text) return;
+
+  try {
+    await window.ToolBridge.shell('clipboard.write', { text });
+    toast('success', '已复制 BPM 读数', text);
+  } catch (error) {
+    toast('error', '复制失败', error.message);
+  }
+}
+
 /* ---------------- 导出（保存框在主进程，写入在 Python） ---------------- */
 
 async function exportJson() {
@@ -472,10 +489,16 @@ async function exportJson() {
     }
 
     const out = await window.ToolBridge.call('bpm.export', { path: picked.path });
-    if (out.saved) setExportStamp(`已写入 ${out.result.path}（${out.result.bytesText}）`, 'ok');
-    else setExportStamp('没有写入');
+    if (out.saved) {
+      setExportStamp(`已写入 ${out.result.path}（${out.result.bytesText}）`, 'ok');
+      toast('success', '已导出读数', `${out.result.name} · ${out.result.bytesText}`);
+    } else {
+      setExportStamp('没有写入');
+      toast('warning', '没有写入文件', '导出内容为空或后端未确认写入');
+    }
   } catch (error) {
     setExportStamp(`导出失败：${error.message}`, 'error');
+    toast('error', '导出失败', error.message);
   } finally {
     els.export.disabled = !state.result || state.busy;
   }
@@ -508,6 +531,7 @@ async function loadCapabilities() {
 els.pick.addEventListener('click', openFile);
 els.analyse.addEventListener('click', analyse);
 els.export.addEventListener('click', exportJson);
+els.copyBpm.addEventListener('click', copyBpm);
 
 /* ---------------- 播放器事件 ---------------- */
 
@@ -607,6 +631,17 @@ for (const el of [els.tempoMin, els.tempoMax]) {
     el.value = String(Math.min(400, Math.max(20, Number(el.value) || (el === els.tempoMin ? 90 : 180))));
   });
 }
+
+// 分析区间：起点必填（默认 0），终点允许留空（自动）；只做非负与整数夹紧，大小关系交给后端校验
+els.rangeStart.addEventListener('change', () => {
+  els.rangeStart.value = String(Math.min(86400, Math.max(0, Math.floor(Number(els.rangeStart.value) || 0))));
+});
+
+els.rangeEnd.addEventListener('change', () => {
+  const raw = els.rangeEnd.value.trim();
+  if (raw === '') return;
+  els.rangeEnd.value = String(Math.min(86400, Math.max(1, Math.floor(Number(raw) || 1))));
+});
 
 // 拖放挂在整张导入卡上：折叠成一行摘要后照样能直接拖文件进来
 els.setupCard.addEventListener('dragover', (event) => {

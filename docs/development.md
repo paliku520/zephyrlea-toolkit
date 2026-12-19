@@ -124,6 +124,7 @@ window.ToolBridge.toast({ type: 'error', title: '调用失败', message: e.messa
 | `files.inspect` | 只校验一个已知路径（拖放拿到路径时用），返回结构同 `files.open`；其中 `url` 是 `file://` 地址，可直接给 `<audio>` / `<img>` 做预览 |
 | `files.saveAs` | 弹原生保存框，只返回 `{canceled, path}`，不写文件 |
 | `files.write` | 真正写入 UTF-8 文本（原子写，父目录自动创建），返回 `{path, bytesText, overwrote}` |
+| `clipboard.write` | 写系统剪贴板（只支持文本），返回 `{copied, length}`；空文本会报错。配合 `ToolBridge.toast()` 给「已复制」反馈 |
 
 需要「打开文件 / 导出文件」的工具不要自己碰文件系统，也不要在页面里判断扩展名：对话框由主进程弹（原生、模态到窗口），校验与写入统一走 `python/system/file_io.py` 注册的 `file.inspect` / `file.write`，页面只调用上面四个 `files.*`。这样每个工具的实现只有「拿到路径 → 交给自己的后端算 → 要写就交给系统服务写」三步。
 
