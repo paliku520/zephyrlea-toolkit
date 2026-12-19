@@ -10,6 +10,8 @@ const els = {
   setupHead: document.getElementById('setup-head'),
   setupToggle: document.getElementById('setup-toggle'),
   setupSummary: document.getElementById('setup-summary'),
+  summaryName: document.getElementById('summary-name'),
+  summaryParams: document.getElementById('summary-params'),
   setupBody: document.getElementById('setup-body'),
   importBody: document.getElementById('import-body'),
   importSummary: document.getElementById('import-summary'),
@@ -171,19 +173,26 @@ function limitLabel() {
   return labels[limitSelect.getValue()] || '';
 }
 
-/** 收起时显示的一行摘要：文件 · 引擎 · 节拍范围 · 最多分析。 */
+/**
+ * 收起时显示的一行摘要，分两段：
+ *   summary-name   文件名（可被省略号截断）
+ *   summary-params 大小 · 引擎 · 节拍范围 · 最多分析 · 读数（不收缩，永远完整可见）
+ * 这样文件名再长也不会把 BPM 范围挤掉。
+ */
 function updateSetupSummary() {
-  const parts = [];
-  if (state.file) {
-    parts.push(state.file.name);
-    if (state.file.sizeText) parts.push(state.file.sizeText);
-  } else {
-    parts.push('尚未选择音频');
+  const name = state.file ? state.file.name : '尚未选择音频';
+  const params = [];
+  if (state.file && state.file.sizeText) params.push(state.file.sizeText);
+  params.push(engineSelect.getValue(), `${els.tempoMin.value}–${els.tempoMax.value} BPM`, limitLabel());
+  if (state.result) {
+    const reading = state.result.found ? state.result.reading : null;
+    params.push(reading ? `读数 ${reading.bpmText} BPM` : '未检出节拍');
   }
-  parts.push(engineSelect.getValue(), `${els.tempoMin.value}–${els.tempoMax.value} BPM`, limitLabel());
-  const text = parts.filter(Boolean).join(' · ');
-  els.setupSummary.textContent = text;
-  els.setupSummary.title = text;
+
+  const paramsText = params.filter(Boolean).join(' · ');
+  els.summaryName.textContent = name;
+  els.summaryParams.textContent = paramsText;
+  els.setupSummary.title = `${name} · ${paramsText}`;
 }
 
 function setCollapsed(collapsed) {
@@ -398,6 +407,8 @@ async function analyse() {
     }
     // 无读数也能导出（JSON 里会写明「未检测到」）
     state.result = data;
+    // 卡片收起时把读数补进摘要（如「读数 120 BPM」/「未检出节拍」）
+    if (els.setupCard.classList.contains('collapsed')) updateSetupSummary();
   } catch (error) {
     setStamp(`分析失败：${error.message}`, 'error');
     els.notice.textContent = error.message;
