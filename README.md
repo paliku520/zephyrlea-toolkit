@@ -66,6 +66,7 @@ pip install -r python/requirements-build.txt # PyInstaller，装进项目 .venv
 | `ZephyrLeaToolkit-<版本>-x64.zip` | 免安装压缩包，解压即用 |
 
 - **后端**：开发态由 `.venv` 的 Python 拉起各后端脚本；打包态统一使用安装目录下的 `backend.exe <入口 id>`（`system` / `bpm-analyzer`），仍是「一个入口一个子进程」，协议与生命周期策略不变。打包脚本把 `python/` 全部后端打进 onefile 的 `backend.exe`（含 numpy / soundfile / libsndfile）。
+- **离线打包**：`build.electronDist` 指向本地 `node_modules/electron/dist`，不联网重新下载 Electron（规避代理 / 证书问题）；electron-builder 先输出到 `.tmp` 暂存目录，成功后再合并到 `dist/`，重复打包不会被旧 `win-unpacked` 卡住。
 - **数据与日志**：打包后 `data/`、`logs/` 固定在安装目录旁（与主程序同级）；开发态仍在项目根。安装包默认按用户安装到可写目录，不需要管理员权限。
 - **软件信息**：版本取 `python/__version__.py`（`npm run pack` 自动同步到 `package.json`）；产品名 `ZephyrLea Toolkit`、主程序 `ZephyrLeaToolkit.exe`、`appId` `com.zephyrlea.toolkit`、发布者 `paliku520(ZephyrLea)`、版权 `Copyright © 2026 paliku520(ZephyrLea)`、图标 `assets/iron-origin.ico`，统一写在 `package.json` 的 `build` 字段；`backend.exe` 的版本资源由 `scripts/pack-backend.js` 按同一份版本与署名生成。
 - 安装包未做代码签名，首次运行可能出现 Windows SmartScreen 提示；需要签名时在 `build.win` 里补证书配置。

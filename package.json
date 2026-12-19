@@ -37,6 +37,7 @@
     "executableName": "ZephyrLeaToolkit",
     "copyright": "Copyright © 2026 paliku520(ZephyrLea)",
     "artifactName": "ZephyrLeaToolkit-${version}-${arch}.${ext}",
+    "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "dist"
     },

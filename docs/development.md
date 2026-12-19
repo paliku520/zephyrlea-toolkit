@@ -219,7 +219,7 @@ npm install                                    # 含 electron-builder（devDepen
 
 1. `version:sync`：把 `python/__version__.py` 同步进 `package.json`；
 2. `pack:backend`（`scripts/pack-backend.js`）：以 `python/backend.py` 为入口用 PyInstaller 打 onefile `backend.exe`，输出 `build/backend/dist/backend.exe`；同时按 `__version__.py` 生成 Windows 版本资源（产品名 / 公司 / 版权 / 版本），并收集 `_soundfile_data`（libsndfile）、`realtime_bpm_analyzer`、`numpy` 等依赖；
-3. electron-builder：按 `package.json` 的 `build` 字段出 NSIS 安装包与 zip，用 `extraFiles` 把 `backend.exe` 放到安装目录根（与主程序同级）。
+3. electron-builder：按 `package.json` 的 `build` 字段出 NSIS 安装包与 zip，用 `extraFiles` 把 `backend.exe` 放到安装目录根（与主程序同级）。Electron 发行版直接取本地 `node_modules/electron/dist`（`build.electronDist`），不联网下载 Electron，规避代理 / 证书问题；产物先写到 `.tmp/pack-stage-*` 暂存目录，成功后再合并进 `dist/`，重复打包不会被旧 `win-unpacked` 占用或回收站限制卡住。NSIS 等 electron-builder 工具首次使用会下载到 `%LOCALAPPDATA%\electron-builder\Cache`（随后离线复用）。
 
 运行期与开发态的差异：
 
