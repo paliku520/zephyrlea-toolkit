@@ -7,6 +7,7 @@
  *   ToolBridge.call(method, params)    → 走 Python 后端（JSON-RPC）
  *   ToolBridge.shell(method, params)   → 走外壳白名单能力（工具列表、设置、导航等）
  *   ToolBridge.toast(type|options, title?, message?) → 外壳右下角弹提示
+ *   ToolBridge.onVisibility(handler)   → 页面被切走/切回（保活 iframe）时回调 visible
  *
  * 主题由外壳下发，桥接层负责写到 <html data-theme>，页面 CSS 只需引用变量。
  */
@@ -18,6 +19,7 @@
   const statusHandlers = new Set();
   const themeHandlers = new Set();
   const debugHandlers = new Set();
+  const visibilityHandlers = new Set();
   let seq = 0;
   let toolMeta = null;
   let debugEnabled = false;
@@ -73,6 +75,18 @@
 
     if (data.type === 'toolkit:theme') {
       applyTheme(data.theme);
+      return;
+    }
+
+    if (data.type === 'toolkit:visibility') {
+      const visible = Boolean(data.visible);
+      for (const handler of visibilityHandlers) {
+        try {
+          handler(visible);
+        } catch (error) {
+          console.error('[ToolBridge] visibility handler 异常', error);
+        }
+      }
       return;
     }
 
@@ -163,6 +177,7 @@
     onStatus: (handler) => subscribe(statusHandlers, handler),
     onTheme: (handler) => subscribe(themeHandlers, handler),
     onDebugMode: (handler) => subscribe(debugHandlers, handler),
+    onVisibility: (handler) => subscribe(visibilityHandlers, handler),
     get debugEnabled() {
       return debugEnabled;
     },

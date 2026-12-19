@@ -9,7 +9,7 @@
 | 主题令牌 | `src/renderer/theme.css` | 颜色、阴影、动效、`--mono` 的唯一定义；只消费 `var(--*)`，不写死 hex / rgba；深浅主题靠 `data-theme` 切换 |
 | 页面与公共样式 | `src/renderer/tool-base.css` | 卡片、主按钮、输入框、滚动条、数字步进器与纵向贴底页面布局；工具页只写专属布局，不覆写 `.card`、`button.primary` 等公共类 |
 | 共享控件 | `src/renderer/ui/` | 现有 `ui-select.js/.css`、`number-stepper.js`、`confirm-dialog.js/.css`、`tooltip.js/.css`；新的跨页控件先放这里并抽公共样式，再供页面引用 |
-| 外壳能力 | `src/renderer/tool-bridge.js` + `src/renderer/app.js` 白名单 | 工具页只能通过 `ToolBridge.call()`（后端）、`ToolBridge.shell()`（导航/文件/剪贴板等）、`ToolBridge.toast()`（提示）访问能力；禁止直接碰 Node、fs、原生对话框 |
+| 外壳能力 | `src/renderer/tool-bridge.js` + `src/renderer/app.js` 白名单 | 工具页只能通过 `ToolBridge.call()`（后端）、`ToolBridge.shell()`（导航/文件/剪贴板等）、`ToolBridge.toast()`（提示）、`ToolBridge.onVisibility()`（切页保活可见性）访问能力；禁止直接碰 Node、fs、原生对话框 |
 | 标题与描述 | `src/main/registry.js` + 外壳顶栏 | 页面名称与描述由顶栏按注册表统一渲染；工具页不重复 `<h1>` / `.lead`（主页、设置按各自内置版式） |
 | 工具页面结构 | `tools/<id>/{index.html,style.css,tool.js}` | 固定引入顺序：样式 `tool-base.css` → 共享控件样式 → `style.css`；脚本 共享控件 → `tool-bridge.js` → `tool.js`；页面只渲染，不做业务计算 |
 | 后端协议与公共模块 | `python/rpc.py`、`python/logger.py`、`python/system/`、`python/system/file_io.py` | JSON-RPC 2.0 over stdio，一行一条 JSON；stdout 只走协议、日志走 stderr；文件校验/写入复用 `file_io.py`；新的跨工具后端能力放入 `python/system/` 并注册到系统服务 |

@@ -57,6 +57,7 @@
 - **交互走外壳能力**：后端调用用 `ToolBridge.call()`，导航/设置/文件对话框/剪贴板用 `ToolBridge.shell()`，提示用 `ToolBridge.toast()`；不直接碰 Node、fs、原生对话框，也不自己读 `localStorage` 之外的状态。
 - **计算在后端**：页面只做 DOM 渲染，计数、换算、格式化全部在 Python 侧完成并返回成品字段。
 - **同步维护**：新增/删除工具时同步更新注册表、`scripts/selftest.js` 的样例方法、README 目录结构与借物表。
+- **页面保活**：外壳切换页面只隐藏 / 显示 iframe，不会重新加载页面脚本；需要“切走时暂停”的后台副作用（如播放音频）请用 `window.ToolBridge.onVisibility((visible) => { ... })` 处理，切回时不会自动重放离开前的动作；不要依赖“每次进入页面都重新执行脚本”来刷新数据。
 
 ## 复用自绘控件
 
@@ -160,6 +161,8 @@ window.ToolBridge.toast({ type: 'error', title: '调用失败', message: e.messa
   `window.Toast.success(...)`，页面侧一律走 `ToolBridge.toast()`（经 `app.toast` 白名单）。
 
 ## 页面可用的外壳能力
+
+**页面可见性**：外壳切换页面时为保活 iframe 发送可见性变化，页面通过 `window.ToolBridge.onVisibility((visible) => { ... })` 订阅（离开为 `false`，切回为 `true`，首次加载默认可见）。
 
 页面除了 `ToolBridge.call()` 走 Python，还可以用 `ToolBridge.shell()` 调这些只读 / 导航能力（白名单之外一律拒绝）：
 

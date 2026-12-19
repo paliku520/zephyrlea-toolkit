@@ -880,6 +880,11 @@ els.audio.addEventListener('error', () => {
   warnPreview(hint);
 });
 
+// 外壳保活 iframe：切到其它页面时暂停预览，切回后保留进度、不自动续播
+window.ToolBridge.onVisibility((visible) => {
+  if (!visible) els.audio.pause();
+});
+
 els.track.addEventListener('pointerdown', (event) => {
   if (event.button !== 0) return;
   state.dragging = true;

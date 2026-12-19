@@ -15,6 +15,7 @@ const state = {
   pages: [],
   routes: {},
   currentId: null,
+  frames: new Map(), // routeId -> 保活 iframe（首次访问时懒创建）
   procs: new Map(), // toolId -> { state, pid }
   settings: null,
   version: '',
@@ -26,7 +27,7 @@ const els = {
   pageNavTop: document.getElementById('page-nav-top'),
   pageNavBottom: document.getElementById('page-nav-bottom'),
   toolNav: document.getElementById('tool-nav'),
-  frame: document.getElementById('tool-frame'),
+  stage: document.querySelector('.stage'),
   title: document.getElementById('tool-title'),
   desc: document.getElementById('tool-desc'),
   placeholder: document.getElementById('placeholder'),
@@ -90,7 +91,7 @@ function applyDebugMode(enabled) {
   renderNav();
   if (state.currentId) highlightNav(state.currentId);
 
-  els.frame.contentWindow?.postMessage({ type: 'toolkit:debug-mode', enabled: next }, '*');
+  broadcastToFrames({ type: 'toolkit:debug-mode', enabled: next });
 
   // 开启时才需要状态点：顺手和主进程对一次账，补上订阅之前就启动的进程
   if (next) refreshProcStates();
@@ -148,9 +149,59 @@ function resolveUrl(rootRelative) {
   return new URL('../../' + rootRelative, window.location.href).href;
 }
 
+/** 当前正在显示的页面 iframe。 */
+function activeFrame() {
+  return state.currentId ? state.frames.get(state.currentId) || null : null;
+}
+
+/** 每个路由首次访问时创建一个 iframe，之后切换页面只隐藏/显示，不重新加载。 */
+function frameFor(id, route) {
+  let frame = state.frames.get(id);
+  if (frame) return frame;
+  frame = document.createElement('iframe');
+  frame.className = 'tool-frame';
+  frame.dataset.routeId = id;
+  frame.title = '内容视图';
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
+  els.stage.insertBefore(frame, els.placeholder);
+  state.frames.set(id, frame);
+  frame.src = resolveUrl(route);
+  return frame;
+}
+
+/** 通知页面自己被切走 / 切回（隐藏页面仍在内存中运行）。 */
+function notifyFrameVisibility(frame, visible) {
+  frame.contentWindow?.postMessage({ type: 'toolkit:visibility', visible }, '*');
+}
+
+function broadcastToFrames(message) {
+  for (const frame of state.frames.values()) {
+    frame.contentWindow?.postMessage(message, '*');
+  }
+}
+
+/** 根据消息来源反查所属路由，保活后所有已加载页面都可能发消息。 */
+function routeIdForSource(source) {
+  if (!source) return null;
+  for (const [id, frame] of state.frames) {
+    if (frame.contentWindow === source) return id;
+  }
+  return null;
+}
+
 function selectPage(id) {
   const route = state.routes[id];
   if (!route) return;
+
+  const prevId = state.currentId;
+  if (prevId && prevId !== id) {
+    const prev = state.frames.get(prevId);
+    if (prev) {
+      notifyFrameVisibility(prev, false);
+      prev.hidden = true;
+      prev.removeAttribute('id');
+    }
+  }
 
   state.currentId = id;
   const entry = describeEntry(id);
@@ -159,7 +210,13 @@ function selectPage(id) {
   els.title.textContent = entry.name;
   els.desc.textContent = entry.description || '';
   els.placeholder.classList.remove('show');
-  els.frame.src = resolveUrl(route);
+
+  const frame = frameFor(id, route);
+  const wasHidden = frame.hidden;
+  frame.hidden = false;
+  // 兼容截图/自动化脚本按 #tool-frame 读取当前页面地址：id 只挂在当前显示的 iframe 上
+  frame.id = 'tool-frame';
+  if (wasHidden) notifyFrameVisibility(frame, true);
 
   window.toolkit.rememberPage(id).catch(() => {});
 }
@@ -179,10 +236,7 @@ function resolveTheme(theme) {
 }
 
 function pushThemeToFrame() {
-  els.frame.contentWindow?.postMessage(
-    { type: 'toolkit:theme', theme: state.theme },
-    '*',
-  );
+  broadcastToFrames({ type: 'toolkit:theme', theme: state.theme });
 }
 
 function applyTheme(theme) {
@@ -255,14 +309,16 @@ const shellApi = {
 };
 
 window.addEventListener('message', async (event) => {
-  if (event.source !== els.frame.contentWindow) return;
+  const sourceWin = event.source;
+  const sourceId = routeIdForSource(sourceWin);
+  if (!sourceId || !sourceWin) return;
 
   const data = event.data;
   if (!data || typeof data !== 'object') return;
 
   if (data.type === 'toolkit:hello') {
-    const entry = describeEntry(state.currentId);
-    els.frame.contentWindow.postMessage(
+    const entry = describeEntry(sourceId);
+    sourceWin.postMessage(
       {
         type: 'toolkit:init',
         tool: { id: entry.id, name: entry.name, description: entry.description || '' },
@@ -278,10 +334,11 @@ window.addEventListener('message', async (event) => {
   if (data.type === 'toolkit:rpc') {
     const { rid, method, params } = data;
     try {
-      const result = await window.toolkit.invoke(state.currentId, method, params || {});
-      els.frame.contentWindow.postMessage({ type: 'toolkit:rpc:result', rid, ok: true, result }, '*');
+      // 始终按发消息的页面路由：隐藏页面上未完成的请求不能错发给当前页的后端
+      const result = await window.toolkit.invoke(sourceId, method, params || {});
+      sourceWin.postMessage({ type: 'toolkit:rpc:result', rid, ok: true, result }, '*');
     } catch (error) {
-      els.frame.contentWindow.postMessage(
+      sourceWin.postMessage(
         {
           type: 'toolkit:rpc:result',
           rid,
@@ -298,7 +355,7 @@ window.addEventListener('message', async (event) => {
     const { rid, method, params } = data;
     const handler = shellApi[method];
     if (!handler) {
-      els.frame.contentWindow.postMessage(
+      sourceWin.postMessage(
         { type: 'toolkit:shell:result', rid, ok: false, error: { message: `未授权的 shell 方法: ${method}` } },
         '*',
       );
@@ -306,9 +363,9 @@ window.addEventListener('message', async (event) => {
     }
     try {
       const result = await handler(params || {});
-      els.frame.contentWindow.postMessage({ type: 'toolkit:shell:result', rid, ok: true, result }, '*');
+      sourceWin.postMessage({ type: 'toolkit:shell:result', rid, ok: true, result }, '*');
     } catch (error) {
-      els.frame.contentWindow.postMessage(
+      sourceWin.postMessage(
         { type: 'toolkit:shell:result', rid, ok: false, error: { message: error.message || String(error) } },
         '*',
       );
@@ -319,13 +376,10 @@ window.addEventListener('message', async (event) => {
 /* ---------------- 进程状态（只用于导航点与主页徽标，不显示文本） ---------------- */
 
 function pushStatusToFrame() {
-  els.frame.contentWindow?.postMessage(
-    {
-      type: 'toolkit:status',
-      procs: [...state.procs.entries()].map(([toolId, proc]) => ({ toolId, ...proc })),
-    },
-    '*',
-  );
+  broadcastToFrames({
+    type: 'toolkit:status',
+    procs: [...state.procs.entries()].map(([toolId, proc]) => ({ toolId, ...proc })),
+  });
 }
 
 function applyStatus(payload) {
@@ -353,7 +407,7 @@ function subscribeSettings() {
       applyTheme(message.payload.appearance.theme);
     }
     if (message.type === 'debug-mode') applyDebugMode(message.payload.enabled === true);
-    els.frame.contentWindow?.postMessage({ type: 'toolkit:settings', data: message.payload }, '*');
+    broadcastToFrames({ type: 'toolkit:settings', data: message.payload });
   });
 }
 
@@ -396,8 +450,9 @@ async function boot() {
   window.toolkit.onStatus(applyStatus);
   refreshProcStates();
   window.toolkit.onNotification((payload) => {
-    if (!payload || payload.toolId !== state.currentId) return;
-    els.frame.contentWindow?.postMessage(
+    if (!payload || !payload.toolId) return;
+    const frame = state.frames.get(payload.toolId);
+    frame?.contentWindow?.postMessage(
       { type: 'toolkit:notification', method: payload.method, params: payload.params },
       '*',
     );
@@ -407,7 +462,8 @@ async function boot() {
     if (payload && payload.id) selectPage(payload.id);
   });
   window.toolkit.onDebugReload(() => {
-    els.frame.src = els.frame.src;
+    const frame = activeFrame();
+    if (frame) frame.src = frame.src;
   });
   subscribeSettings();
 
