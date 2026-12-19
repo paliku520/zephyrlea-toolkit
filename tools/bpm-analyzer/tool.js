@@ -58,6 +58,12 @@ const state = {
   file: null,
 };
 
+/** Toast 提示（外壳右下角渲染）；页面原有戳记照旧，这里只做结果叠加 */
+function toast(type, title, message) {
+  if (!window.ToolBridge || typeof window.ToolBridge.toast !== 'function') return;
+  window.ToolBridge.toast(type, title, message).catch(() => {});
+}
+
 const engineSelect = window.UiSelect.create(document.getElementById('engine-host'), {
   options: [
     { value: 'tempogram', label: 'tempogram（默认）' },
@@ -261,12 +267,22 @@ function refreshProgress() {
   paintTime(current, Number.isFinite(duration) ? duration : 0);
 }
 
+/** 每个音源只提醒一次「无法预览」：loadedmetadata（时长为 NaN）与 error 可能先后触发 */
+let previewWarned = false;
+
+function warnPreview(message) {
+  if (previewWarned) return;
+  previewWarned = true;
+  toast('warning', '预览不可用', message);
+}
+
 /** 把刚导入的文件装进播放器并显示预览卡（不自动播放）。 */
 function loadPreview(info) {
   if (!info.url) {
     els.playerCard.hidden = true;
     return;
   }
+  previewWarned = false;
   els.audio.pause();
   els.audio.src = info.url;
   els.audio.load();
@@ -281,6 +297,7 @@ function loadPreview(info) {
 
 /** 文件不可用时收起预览并停掉声音。 */
 function clearPreview() {
+  previewWarned = false;
   els.audio.pause();
   els.audio.removeAttribute('src');
   els.audio.load();
@@ -291,7 +308,15 @@ function clearPreview() {
 
 function togglePlay() {
   if (els.audio.paused) {
-    els.audio.play().catch((error) => setPlayerHint(`无法播放：${error.message}`, 'error'));
+    els.audio.play().catch((error) => {
+      setPlayerHint(`无法播放：${error.message}`, 'error');
+      // 浏览器给的是英文诊断（如 no supported sources），Toast 里换成和页面一致的说明
+      const reason =
+        error && error.name === 'NotSupportedError'
+          ? '当前格式无法在页内播放（解码失败），但仍可以点「分析」。'
+          : (error && error.message) || '未知错误';
+      toast('error', '播放失败', reason);
+    });
   } else {
     els.audio.pause();
   }
@@ -323,6 +348,7 @@ function applyFile(info) {
     els.picked.textContent = info.reason || '这个文件用不了';
     setStamp(info.reason || '文件不可用', 'error');
     setBusy(false);
+    toast('error', '音频无法使用', info.reason || '这个文件用不了');
     return;
   }
 
@@ -337,6 +363,7 @@ function applyFile(info) {
   setBusy(false);
   // 导入后只准备预览，等用户点「分析」再开始计算
   setStamp('已导入，点击「分析」开始');
+  toast('success', '音频已导入', [state.file.name, state.file.sizeText].filter(Boolean).join(' · '));
 }
 
 async function openFile() {
@@ -356,13 +383,16 @@ async function openFile() {
     applyFile(info);
   } catch (error) {
     setStamp(`打开失败：${error.message}`, 'error');
+    toast('error', '打开文件失败', error.message);
   }
 }
 
 async function acceptDropped(file) {
   const path = file && file.path;
   if (!path) {
-    setStamp('拿不到拖入文件的路径，请改用「选择音频文件」按钮', 'error');
+    const reason = '拿不到拖入文件的路径，请改用「选择音频文件」按钮';
+    setStamp(reason, 'error');
+    toast('error', '无法导入拖入的文件', reason);
     return;
   }
 
@@ -372,6 +402,7 @@ async function acceptDropped(file) {
     applyFile(info);
   } catch (error) {
     setStamp(`校验失败：${error.message}`, 'error');
+    toast('error', '校验文件失败', error.message);
   }
 }
 
@@ -484,7 +515,11 @@ els.play.addEventListener('click', togglePlay);
 
 els.audio.addEventListener('loadedmetadata', () => {
   refreshProgress();
-  if (!Number.isFinite(els.audio.duration)) setPlayerHint('这个格式无法在页内预览，但仍可以分析。');
+  if (!Number.isFinite(els.audio.duration)) {
+    const hint = '这个格式无法在页内预览，但仍可以分析。';
+    setPlayerHint(hint);
+    warnPreview(hint);
+  }
 });
 
 els.audio.addEventListener('timeupdate', () => {
@@ -510,7 +545,9 @@ els.audio.addEventListener('ended', () => {
 els.audio.addEventListener('error', () => {
   if (!els.audio.getAttribute('src')) return;
   els.play.classList.remove('playing');
-  setPlayerHint('这个格式无法在页内预览（解码失败），但仍可以分析。', 'error');
+  const hint = '这个格式无法在页内预览（解码失败），但仍可以分析。';
+  setPlayerHint(hint, 'error');
+  warnPreview(hint);
 });
 
 els.track.addEventListener('pointerdown', (event) => {
