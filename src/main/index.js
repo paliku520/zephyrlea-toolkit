@@ -9,6 +9,7 @@ const { resolvePython } = require('./python-config');
 const { ToolManager } = require('./tool-manager');
 const { registerIpc, markQuitting } = require('./ipc');
 const { attachWindowChrome, registerWindowChromeIpc } = require('./window-chrome');
+const { lockWindowZoom } = require('./zoom-lock');
 const { createLogger, getLogFile, closeLog } = require('./logger');
 const { bootOptions, createSettings } = require('./settings');
 const { APP_VERSION, VERSION_ERROR } = require('./version');
@@ -45,7 +46,7 @@ let settings = null;
 let debugAllowed = isDev;
 let themeName = resolvedTheme(boot.theme);
 
-/** 把设置变化推给渲染层（主题/缩放由外壳统一下发到 iframe）。 */
+/** 把设置变化推给渲染层（主题由外壳统一下发到 iframe；页面缩放固定 100%）。 */
 function broadcast(type, payload) {
   if (type === 'appearance' && payload && payload.theme) {
     themeName = resolvedTheme(payload.theme);
@@ -120,6 +121,7 @@ function createWindow() {
   });
 
   attachWindowChrome(mainWindow);
+  lockWindowZoom(mainWindow);
 
   mainWindow.loadFile(path.join(PROJECT_ROOT, 'src', 'renderer', 'index.html'));
 
@@ -130,11 +132,6 @@ function createWindow() {
   });
 
   attachDebugShortcut(mainWindow);
-
-  // 缩放必须等 webContents 就绪后应用，否则会被导航重置
-  mainWindow.webContents.on('did-finish-load', () => {
-    mainWindow.webContents.setZoomFactor(boot.scale);
-  });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -165,7 +162,7 @@ function bootstrap() {
   log.info(`Python 解释器: ${interpreter.command}（来源=${interpreter.source}）`);
   log.info(`本次日志文件: ${getLogFile()}`);
   log.info(
-    `启动配置: 主题=${boot.theme} 缩放=${boot.scale} 单实例=${boot.singleInstance} ` +
+    `启动配置: 主题=${boot.theme} 单实例=${boot.singleInstance} ` +
       `记住窗口=${boot.rememberWindow} 恢复上次页面=${boot.restoreLastPage} 调试=${debugAllowed}`,
   );
 

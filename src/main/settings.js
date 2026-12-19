@@ -4,9 +4,9 @@
  * 主进程侧设置门面。
  *
  * 分工：
- *   - **读**：启动期（单实例、窗口尺寸、主题、缩放）必须同步拿到，直接读盘；
+ *   - **读**：启动期（单实例、窗口尺寸、主题）必须同步拿到，直接读盘；
  *   - **写**：全部交给系统服务进程（python/system/settings_service.py）持久化，
- *     主进程只负责「写完之后的副作用」——应用缩放、广播主题、保存窗口尺寸；
+ *     主进程只负责「写完之后的副作用」——广播主题、保存窗口尺寸；
  *   - 窗口尺寸/位置与上次页面用防抖写入，避免拖拽时疯狂写文件。
  */
 
@@ -23,7 +23,7 @@ const IDLE_RELEASE_CHOICES = [0, 1, 5, 15, 30];
 const DEFAULT_IDLE_RELEASE_MINUTES = 5;
 
 const FALLBACK = {
-  appearance: { theme: 'dark', scale: 1.0 },
+  appearance: { theme: 'dark' },
   startup: {
     rememberWindow: true,
     singleInstance: true,
@@ -57,7 +57,6 @@ function bootOptions() {
   const appearance = (raw.appearance && typeof raw.appearance === 'object' ? raw.appearance : {}) || {};
   const window = (startup.window && typeof startup.window === 'object' ? startup.window : {}) || {};
   const runtime = (raw.runtime && typeof raw.runtime === 'object' ? raw.runtime : {}) || {};
-  const scale = Number(appearance.scale);
   const idleMinutes = Number(runtime.idleReleaseMinutes);
 
   return {
@@ -66,7 +65,6 @@ function bootOptions() {
     lastPage: typeof startup.lastPage === 'string' && startup.lastPage ? startup.lastPage : 'home',
     rememberWindow: startup.rememberWindow !== false,
     theme: ['dark', 'light', 'system'].includes(appearance.theme) ? appearance.theme : FALLBACK.appearance.theme,
-    scale: Number.isFinite(scale) ? Math.min(1.5, Math.max(0.8, scale)) : FALLBACK.appearance.scale,
     idleReleaseMinutes: IDLE_RELEASE_CHOICES.includes(idleMinutes) ? idleMinutes : DEFAULT_IDLE_RELEASE_MINUTES,
     window: {
       width: Number.isFinite(window.width) ? window.width : FALLBACK.startup.window.width,
@@ -86,16 +84,11 @@ function createSettings({ manager, getWindow, log, broadcast }) {
     return manager.invoke('system', method, params || {});
   }
 
-  /** 把设置里的外观项应用到窗口（缩放走 webContents，主题交给渲染层）。 */
+  /** 把设置里的外观项应用到窗口（主题交给渲染层；页面缩放固定 100%，不随设置变化）。 */
   function applyAppearance(data) {
     const win = getWindow();
     if (!win || win.isDestroyed()) return;
-
-    const scale = Number(data?.appearance?.scale);
-    if (Number.isFinite(scale)) {
-      win.webContents.setZoomFactor(Math.min(1.5, Math.max(0.8, scale)));
-    }
-    broadcast('appearance', { theme: data?.appearance?.theme || 'dark', scale: Number.isFinite(scale) ? scale : 1 });
+    broadcast('appearance', { theme: data?.appearance?.theme || 'dark' });
   }
 
   /** 把空闲释放档位应用到进程管理器（改完立即生效，不用重启）。 */

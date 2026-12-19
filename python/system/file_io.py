@@ -1,12 +1,13 @@
-"""公共文件访问：打开（校验 / 探测）与导出（原子写入）。
+"""公共文件访问：打开（校验 / 探测）、导出（原子写入）与日志清理。
 
 为什么放在 system 下
 --------------------
 文件对话框由主进程用 Electron 原生 dialog 弹出（模态到窗口、跟随系统主题），
 但「这个路径能不能用」「写出去的内容该怎么做才不丢数据」属于后端职责，
 所有工具都该走同一段代码，而不是各写一遍。于是这里提供纯函数，
-由系统服务（settings_service.py）注册成 ``file.inspect`` / ``file.write``，
-页面通过外壳白名单 ``files.*`` 间接调用，工具自己的后端也能直接 import。
+由系统服务（settings_service.py）注册成 ``file.inspect`` / ``file.write`` /
+``logs.stats`` / ``logs.clean``，页面通过外壳白名单间接调用，
+工具自己的后端也能直接 import。
 
 约定
 ----
@@ -14,6 +15,8 @@
 * 写入一律 **原子化**：同目录临时文件 → fsync → ``os.replace``，
   中途失败不会留下半截文件，也不会把已有文件写坏。
 * 只处理 UTF-8 文本；二进制导出（图片、音频）不在这里，免得把编码问题混进来。
+* 日志清理只删除日志目录下的 ``*.log`` 普通文件，且**永远保留当前会话
+  正在写入的文件**（由调用方传入 ``current``）；删不掉的文件记入 failed，不中断其余清理。
 """
 
 from __future__ import annotations
@@ -158,4 +161,106 @@ def write_text(path: str, content: str, append: bool = False) -> dict:
         "bytesText": human_size(total),
         "overwrote": overwrote,
         "writtenAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
+# ------------------------------------------------------------------ 日志清理
+
+_LOG_SUFFIX = ".log"
+
+
+def _norm_key(path: pathlib.Path) -> str:
+    """比较路径是否指向同一文件用（Windows 不分大小写，统一 normcase）。"""
+    try:
+        return os.path.normcase(os.path.abspath(str(path)))
+    except (OSError, ValueError):
+        return os.path.normcase(str(path))
+
+
+def _collect_log_files(log_dir: str | pathlib.Path, current: str | pathlib.Path | None):
+    """列出日志目录顶层的 *.log 文件；current 指向的那个标记为 protected。"""
+    directory = pathlib.Path(str(log_dir))
+    protected_key = _norm_key(pathlib.Path(current)) if current else None
+    entries: list[dict] = []
+
+    try:
+        if not directory.is_dir():
+            return directory, entries
+        children = list(directory.iterdir())
+    except OSError:
+        return directory, entries
+
+    for item in children:
+        try:
+            if not item.is_file() or item.suffix.lower() != _LOG_SUFFIX:
+                continue
+            stat = item.stat()
+        except OSError:
+            continue
+        entries.append(
+            {
+                "path": item,
+                "name": item.name,
+                "size": stat.st_size,
+                "protected": protected_key is not None and _norm_key(item) == protected_key,
+            }
+        )
+    return directory, entries
+
+
+def log_stats(log_dir: str | pathlib.Path, current: str | pathlib.Path | None = None) -> dict:
+    """统计日志目录：文件总数/占用、可清理的历史日志、受保护的当前会话日志。"""
+    directory, entries = _collect_log_files(log_dir, current)
+    total_bytes = sum(item["size"] for item in entries)
+    cleanable = [item for item in entries if not item["protected"]]
+    cleanable_bytes = sum(item["size"] for item in cleanable)
+    active = next((item for item in entries if item["protected"]), None)
+
+    return {
+        "dir": str(directory),
+        "exists": directory.is_dir(),
+        "files": len(entries),
+        "totalBytes": total_bytes,
+        "totalText": human_size(total_bytes),
+        "cleanableFiles": len(cleanable),
+        "cleanableBytes": cleanable_bytes,
+        "cleanableText": human_size(cleanable_bytes),
+        "current": (
+            {"name": active["name"], "size": active["size"], "sizeText": human_size(active["size"])}
+            if active
+            else None
+        ),
+    }
+
+
+def clean_logs(log_dir: str | pathlib.Path, current: str | pathlib.Path | None = None) -> dict:
+    """删除历史日志，保留 current（当前会话正在写入的文件）。"""
+    directory, entries = _collect_log_files(log_dir, current)
+    removed = 0
+    freed = 0
+    kept: str | None = None
+    failed: list[dict] = []
+
+    for item in entries:
+        if item["protected"]:
+            kept = item["name"]
+            continue
+        try:
+            item["path"].unlink()
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            failed.append({"name": item["name"], "error": str(exc)})
+            continue
+        removed += 1
+        freed += item["size"]
+
+    return {
+        "dir": str(directory),
+        "removed": removed,
+        "freedBytes": freed,
+        "freedText": human_size(freed),
+        "kept": kept,
+        "failed": failed,
+        "stats": log_stats(log_dir, current),
     }

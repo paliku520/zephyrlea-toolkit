@@ -12,8 +12,6 @@ const els = {
   advancedToggle: document.getElementById('advanced-toggle'),
   advancedBody: document.getElementById('advanced-body'),
   themeSeg: document.getElementById('theme-seg'),
-  scale: document.getElementById('scale'),
-  scaleValue: document.getElementById('scale-value'),
   rememberWindow: document.getElementById('rememberWindow'),
   singleInstance: document.getElementById('singleInstance'),
   restoreLastPage: document.getElementById('restoreLastPage'),
@@ -26,11 +24,16 @@ const els = {
   btnReset: document.getElementById('btn-reset'),
   btnProbe: document.getElementById('btn-probe'),
   btnRestart: document.getElementById('btn-restart'),
+  logsMeta: document.getElementById('logs-meta'),
+  logsFoot: document.getElementById('logs-foot'),
+  btnCleanLogs: document.getElementById('btn-clean-logs'),
 };
 
 let settings = null;
 let resetArmed = false;
 let idleSelect = null;
+let cleanArmed = false;
+let cleanTimer = null;
 
 /** 空闲释放下拉：换成自绘组件（原生 <select> 的弹层在 Windows 上不跟随主题）。 */
 function initIdleSelect() {
@@ -63,16 +66,9 @@ function renderTheme(theme) {
   }
 }
 
-function renderScale(scale) {
-  const percent = Math.round((Number(scale) || 1) * 100);
-  els.scale.value = String(percent);
-  els.scaleValue.textContent = `${percent}%`;
-}
-
 function render(data) {
   settings = data;
   renderTheme(data.appearance?.theme || 'dark');
-  renderScale(data.appearance?.scale ?? 1);
   els.rememberWindow.checked = data.startup?.rememberWindow !== false;
   els.singleInstance.checked = data.startup?.singleInstance !== false;
   els.restoreLastPage.checked = Boolean(data.startup?.restoreLastPage);
@@ -122,6 +118,7 @@ async function save(patch, { silent = false } = {}) {
 function setAdvancedOpen(open) {
   els.advancedBody.hidden = !open;
   els.advancedToggle.setAttribute('aria-expanded', String(open));
+  if (open) loadLogs();
 }
 
 els.advancedToggle.addEventListener('click', () => {
@@ -137,17 +134,6 @@ els.themeSeg.addEventListener('click', (event) => {
   renderTheme(theme);
   save({ appearance: { theme } }).catch(() => {});
 });
-
-els.scale.addEventListener('input', () => {
-  els.scaleValue.textContent = `${els.scale.value}%`;
-});
-
-els.scale.addEventListener('change', () => {
-  const scale = Number(els.scale.value) / 100;
-  save({ appearance: { scale } }).catch(() => {});
-});
-
-/* ---------------- 运行时 ---------------- */
 
 /* ---------------- 启动行为 ---------------- */
 
@@ -239,6 +225,75 @@ els.btnRestart.addEventListener('click', async () => {
   }
 });
 
+/* ---------------- 日志清理（后端 logs.stats / logs.clean，二次点击确认） ---------------- */
+
+function resetCleanButton() {
+  cleanArmed = false;
+  els.btnCleanLogs.textContent = '清理日志文件';
+  els.btnCleanLogs.classList.remove('danger');
+}
+
+function renderLogStats(stats) {
+  if (!stats) return;
+  const canClean = Number(stats.cleanableFiles) > 0;
+
+  if (!stats.files) {
+    els.logsMeta.textContent = '暂无日志文件';
+  } else if (!canClean) {
+    els.logsMeta.textContent = `共 ${stats.files} 个日志文件 · ${stats.totalText}（仅剩当前会话日志，暂无可清理的历史文件）`;
+  } else {
+    const kept = stats.current ? `当前日志 ${stats.current.name} 保留` : '当前会话未写日志';
+    els.logsMeta.textContent = `共 ${stats.files} 个日志文件 · ${stats.totalText}；可清理 ${stats.cleanableFiles} 个历史日志（${stats.cleanableText}），${kept}`;
+  }
+  els.logsMeta.title = stats.dir || '';
+  if (!cleanArmed) els.btnCleanLogs.disabled = !canClean;
+}
+
+async function loadLogs() {
+  try {
+    const stats = await window.ToolBridge.shell('app.logs.stats');
+    renderLogStats(stats);
+    return stats;
+  } catch (error) {
+    els.logsMeta.textContent = `读取日志统计失败：${error.message}`;
+    return null;
+  }
+}
+
+els.btnCleanLogs.addEventListener('click', async () => {
+  if (els.btnCleanLogs.disabled) return;
+
+  if (!cleanArmed) {
+    cleanArmed = true;
+    els.btnCleanLogs.textContent = '再次点击确认清理';
+    els.btnCleanLogs.classList.add('danger');
+    els.logsFoot.textContent = '只删除历史日志，当前会话日志保留';
+    clearTimeout(cleanTimer);
+    cleanTimer = setTimeout(() => {
+      resetCleanButton();
+      els.logsFoot.textContent = '';
+    }, 3200);
+    return;
+  }
+
+  clearTimeout(cleanTimer);
+  resetCleanButton();
+  els.btnCleanLogs.disabled = true;
+  els.logsFoot.textContent = '正在清理日志…';
+  try {
+    const result = await window.ToolBridge.shell('app.logs.clean');
+    const failed = (result.failed || []).length;
+    const kept = result.kept ? `；保留当前日志 ${result.kept}` : '';
+    els.logsFoot.textContent = failed
+      ? `已清理 ${result.removed} 个文件（释放 ${result.freedText}），另有 ${failed} 个未能删除`
+      : `已清理 ${result.removed} 个文件，释放 ${result.freedText}${kept}`;
+    renderLogStats(result.stats);
+  } catch (error) {
+    els.logsFoot.textContent = `清理失败：${error.message}`;
+    await loadLogs();
+  }
+});
+
 /* ---------------- 恢复默认（两次确认，避免误触） ---------------- */
 
 els.btnReset.addEventListener('click', async () => {
@@ -286,6 +341,8 @@ async function boot() {
   loadRuntime().catch((error) => {
     els.runtimeFoot.textContent = `探测失败：${error.message}`;
   });
+
+  loadLogs();
 }
 
 window.ToolBridge.ready.then((tool) => {

@@ -180,7 +180,7 @@ function resolveTheme(theme) {
 
 function pushThemeToFrame() {
   els.frame.contentWindow?.postMessage(
-    { type: 'toolkit:theme', theme: state.theme, scale: state.settings?.appearance?.scale ?? 1 },
+    { type: 'toolkit:theme', theme: state.theme },
     '*',
   );
 }
@@ -208,6 +208,9 @@ const shellApi = {
   'app.settings.get': () => window.toolkit.settings.get(),
   'app.settings.set': ({ patch }) => window.toolkit.settings.set(patch || {}),
   'app.settings.reset': () => window.toolkit.settings.reset(),
+  'app.logs.stats': () => window.toolkit.invoke('system', 'logs.stats', {}),
+  'app.logs.clean': () => window.toolkit.invoke('system', 'logs.clean', {}),
+  'app.restartAll': () => window.toolkit.restartAll(),
   'app.openDebug': () => window.toolkit.debug.open(),
   'app.setDebug': ({ enabled }) => window.toolkit.debug.setEnabled(enabled),
   'app.open': ({ id }) => {
@@ -253,7 +256,6 @@ window.addEventListener('message', async (event) => {
         type: 'toolkit:init',
         tool: { id: entry.id, name: entry.name, description: entry.description || '' },
         theme: state.theme,
-        scale: state.settings?.appearance?.scale ?? 1,
         debug: state.debug,
         appVersion: state.version,
       },

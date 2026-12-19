@@ -103,6 +103,7 @@ Chromium 的原生 spinner 没法换皮，`tool-base.css` 已把 `input[type="nu
 | `app.status` | 当前各后端进程状态 |
 | `app.open` | 切到指定页面或工具（`{ id }`） |
 | `app.settings.get` / `.set` / `.reset` | 设置读写（最终仍落到系统服务进程） |
+| `app.logs.stats` / `app.logs.clean` | 日志占用统计 / 清理历史日志（落到系统服务 `logs.stats` / `logs.clean`，保留当前会话日志） |
 | `app.restartAll` | 重启全部后端进程 |
 | `app.setDebug` / `app.openDebug` | 切换调试模式 / 打开调试控制台 |
 | `files.open` | 弹原生打开框 + 校验，返回 `{canceled}` 或已校验的文件信息（`ok` / `reason` / `sizeText` / `ext` / `url` …） |

@@ -37,17 +37,6 @@
           <button type="button" data-value="system">跟随系统</button>
         </div>
       </div>
-
-      <div class="field">
-        <div class="field-label">
-          <strong>界面缩放</strong>
-          <p class="hint">整体放大或缩小界面，100% 为默认比例</p>
-        </div>
-        <div class="range-wrap">
-          <input type="range" id="scale" min="80" max="150" step="5" value="100" />
-          <span class="range-value" id="scale-value">100%</span>
-        </div>
-      </div>
     </section>
 
     <section class="card advanced" id="advanced-card">
@@ -116,6 +105,17 @@
           </div>
 
           <p class="meta" id="config-meta"></p>
+        </div>
+
+        <div class="group">
+          <h3>日志</h3>
+          <p class="hint">每次启动写一份 <code>logs/app-*.log</code>；清理只删除历史日志，当前会话正在写入的文件保留不变</p>
+          <p class="meta" id="logs-meta">统计中…</p>
+
+          <div class="row actions">
+            <button class="primary" id="btn-clean-logs" type="button">清理日志文件</button>
+            <span class="meta" id="logs-foot"></span>
+          </div>
         </div>
 
         <div class="group">

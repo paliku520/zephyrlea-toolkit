@@ -19,6 +19,8 @@
     runtime.info      → Python 解释器、venv 判定、数据目录、配置路径与文件状态
     file.inspect      → {path, extensions?} 校验路径是否可打开，返回已格式化的文件信息
     file.write        → {path, content, append?} 原子写入 UTF-8 文本（导出用）
+    logs.stats        → 日志目录的文件数/占用统计（标出当前会话日志）
+    logs.clean        → 清理历史日志文件，保留当前会话正在写入的那份
 
 文件相关的实现全部在 ``file_io.py``（与本文件同目录的公共模块），这里只做参数
 校验与注册，方便其它工具后端直接 import 复用同一段逻辑。
@@ -39,6 +41,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import file_io  # noqa: E402
 
 from __version__ import APP_NAME, __version__ as APP_VERSION  # noqa: E402
+from logger import LOG_DIR_ENV, LOG_FILE_ENV  # noqa: E402
 from rpc import RpcError, Server  # noqa: E402
 
 SERVER_NAME = "system"
@@ -51,7 +54,6 @@ THEMES = ("dark", "light", "system")
 
 # 后端进程空闲释放的档位（分钟）：0 = 每次调用结束立即释放
 IDLE_RELEASE_CHOICES = (0, 1, 5, 15, 30)
-SCALE_MIN, SCALE_MAX = 0.8, 1.5
 WIDTH_MIN, WIDTH_MAX = 900, 3840
 HEIGHT_MIN, HEIGHT_MAX = 600, 2160
 
@@ -59,7 +61,6 @@ DEFAULTS: dict = {
     "version": 1,
     "appearance": {
         "theme": "dark",
-        "scale": 1.0,
     },
     "startup": {
         "rememberWindow": True,
@@ -124,11 +125,6 @@ def sanitize_patch(patch: dict) -> dict:
             if theme not in THEMES:
                 raise RpcError(f"appearance.theme 只能是 {'/'.join(THEMES)}", -32602)
             block["theme"] = theme
-        if "scale" in appearance:
-            scale = appearance["scale"]
-            if isinstance(scale, bool) or not isinstance(scale, (int, float)):
-                raise RpcError("appearance.scale 必须是数字", -32602)
-            block["scale"] = round(_clamp(float(scale), SCALE_MIN, SCALE_MAX), 2)
         clean["appearance"] = block
 
     startup = patch.get("startup")
@@ -364,6 +360,37 @@ def file_write(params: dict) -> dict:
         raise RpcError(f"写入失败：{exc}", -32603) from exc
 
     log.info(f"文件已写入 {result['path']}（{result['bytesText']}）")
+    return result
+
+
+# ---------------------------------------------------------------- 日志清理
+
+
+def _log_dir() -> pathlib.Path:
+    """日志目录：与 python/logger.py 同口径（ZEPHYR_LOG_DIR 优先，默认 <项目根>/logs）。"""
+    raw = os.environ.get(LOG_DIR_ENV)
+    return pathlib.Path(raw) if raw else PROJECT_ROOT / "logs"
+
+
+def _current_log_file() -> pathlib.Path | None:
+    """本次启动正在写入的日志文件（主进程经 ZEPHYR_LOG_FILE 下发），清理时必须保留。"""
+    raw = os.environ.get(LOG_FILE_ENV)
+    return pathlib.Path(raw) if raw else None
+
+
+@server.method("logs.stats")
+def logs_stats(params: dict) -> dict:
+    return file_io.log_stats(_log_dir(), _current_log_file())
+
+
+@server.method("logs.clean")
+def logs_clean(params: dict) -> dict:
+    result = file_io.clean_logs(_log_dir(), _current_log_file())
+    kept_note = f"，保留当前日志 {result['kept']}" if result.get("kept") else ""
+    log.info(f"日志清理完成：删除 {result['removed']} 个历史文件，释放 {result['freedText']}{kept_note}")
+    if result["failed"]:
+        names = "、".join(item["name"] for item in result["failed"][:5])
+        log.warning(f"有 {len(result['failed'])} 个日志文件未能删除：{names}")
     return result
 
 

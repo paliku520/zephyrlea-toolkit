@@ -19,6 +19,7 @@ const { BrowserWindow } = require('electron');
 const { PROJECT_ROOT } = require('./registry');
 const { onLine } = require('./logger');
 const { attachWindowChrome, onAlwaysOnTopChange } = require('./window-chrome');
+const { lockWindowZoom } = require('./zoom-lock');
 
 const HISTORY_LIMIT = 800;
 
@@ -129,6 +130,7 @@ function openDebugWindow({ currentTheme = 'dark' } = {}) {
   });
 
   attachWindowChrome(debugWindow);
+  lockWindowZoom(debugWindow);
 
   debugWindow.loadFile(path.join(PROJECT_ROOT, 'src', 'renderer', 'debug.html'));
   debugWindow.once('ready-to-show', () => debugWindow.show());
