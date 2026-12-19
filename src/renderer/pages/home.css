@@ -171,7 +171,7 @@
 
 .state-dot.running {
   background: var(--ok);
-  box-shadow: 0 0 6px rgba(63, 185, 80, 0.55);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 55%, transparent);
 }
 
 .state-dot.failed {

@@ -8,10 +8,12 @@ const els = {
   capabilityText: document.getElementById('capability-text'),
   setupCard: document.getElementById('setup-card'),
   setupHead: document.getElementById('setup-head'),
+  setupHeading: document.getElementById('setup-heading'),
   setupToggle: document.getElementById('setup-toggle'),
   setupSummary: document.getElementById('setup-summary'),
   summaryName: document.getElementById('summary-name'),
-  summaryParams: document.getElementById('summary-params'),
+  summaryState: document.getElementById('summary-state'),
+  summaryStateText: document.getElementById('summary-state-text'),
   setupBody: document.getElementById('setup-body'),
   importBody: document.getElementById('import-body'),
   importSummary: document.getElementById('import-summary'),
@@ -31,12 +33,16 @@ const els = {
   bpm: document.getElementById('bpm'),
   copyBpm: document.getElementById('copy-bpm'),
   conf: document.getElementById('conf'),
-  confMeter: document.getElementById('conf-meter'),
-  confBar: document.getElementById('conf-bar'),
-  confHint: document.getElementById('conf-hint'),
+  confWrap: document.getElementById('conf-wrap'),
+  confRing: document.getElementById('conf-ring'),
   candidatesWrap: document.getElementById('candidates-wrap'),
   candidates: document.getElementById('candidates'),
-  summary: document.getElementById('summary'),
+  mDuration: document.getElementById('m-duration'),
+  mRate: document.getElementById('m-rate'),
+  mElapsed: document.getElementById('m-elapsed'),
+  paramsTrigger: document.getElementById('params-trigger'),
+  paramsPop: document.getElementById('params-pop'),
+  paramsList: document.getElementById('params-list'),
   export: document.getElementById('export'),
   exportStamp: document.getElementById('export-stamp'),
   noticeCard: document.getElementById('notice-card'),
@@ -50,7 +56,12 @@ const els = {
   time: document.getElementById('time'),
   playerHint: document.getElementById('player-hint'),
   audio: document.getElementById('audio'),
+  tip: document.getElementById('ui-tip'),
+  tipText: document.getElementById('ui-tip-text'),
 };
+
+const CONF_RING_RADIUS = 20;
+const CONF_RING_LENGTH = 2 * Math.PI * CONF_RING_RADIUS;
 
 const state = {
   path: null,
@@ -60,6 +71,8 @@ const state = {
   dragging: false,
   file: null,
   copyText: null,
+  stampText: '',
+  stampTone: '',
 };
 
 /** Toast 提示（外壳右下角渲染）；页面原有戳记照旧，这里只做结果叠加 */
@@ -78,12 +91,16 @@ const engineSelect = window.UiSelect.create(document.getElementById('engine-host
 
 function paintStamp(target, text, tone) {
   target.textContent = text || '';
+  target.title = text || '';
   target.classList.toggle('error', tone === 'error');
   target.classList.toggle('ok', tone === 'ok');
 }
 
 function setStamp(text, tone) {
+  state.stampText = text || '';
+  state.stampTone = tone || '';
   paintStamp(els.stamp, text, tone);
+  if (els.setupCard.classList.contains('collapsed')) updateSetupSummary();
 }
 
 function setExportStamp(text, tone) {
@@ -96,6 +113,7 @@ function setBusy(busy) {
   els.pick.disabled = busy;
   els.export.disabled = busy || !state.result;
   els.analyse.textContent = busy ? '分析中…' : '分析';
+  if (els.setupCard.classList.contains('collapsed')) updateSetupSummary();
 }
 
 function resetResult() {
@@ -105,6 +123,7 @@ function resetResult() {
   state.copyText = null;
   els.export.disabled = true;
   setExportStamp('');
+  closePop(true);
 }
 
 function fillSummary(target, rows) {
@@ -118,6 +137,20 @@ function fillSummary(target, rows) {
   }
 }
 
+/** 从后端 summary 里按标签取一个值。 */
+function summaryValue(data, label) {
+  const row = (data.summary || []).find((item) => item.label === label);
+  return row ? row.value : '';
+}
+
+/** 候选关系 → 悬停说明文案。 */
+function candidateTip(item) {
+  const base = `${item.relation}候选 · ${item.bpmText} BPM`;
+  if (item.relation === '半速') return `${base}\n半速候选：实际速度可能是它的两倍`;
+  if (item.relation === '倍速') return `${base}\n倍速候选：实际速度可能是它的一半`;
+  return `${base}\n算法给出的其他可能读数`;
+}
+
 function renderCandidates(items) {
   els.candidates.textContent = '';
   if (!items.length) {
@@ -125,37 +158,69 @@ function renderCandidates(items) {
     return;
   }
   els.candidatesWrap.hidden = false;
-  for (const item of items) {
-    const chip = document.createElement('span');
-    chip.className = 'chip';
-    // 库只给 "top/half/double/other"，other 不必重复写标签，直接显示数字更好读
-    chip.textContent = item.relation === '其它候选' ? `${item.bpmText} BPM` : `${item.relation} · ${item.bpmText}`;
-    if (item.relation === '半速' || item.relation === '倍速') chip.classList.add('strong');
-    els.candidates.appendChild(chip);
+  items.forEach((item, index) => {
+    if (index > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'cand-sep';
+      sep.textContent = '·';
+      sep.setAttribute('aria-hidden', 'true');
+      els.candidates.appendChild(sep);
+    }
+    const cand = document.createElement('span');
+    cand.className = 'cand';
+    cand.textContent = item.bpmText;
+    cand.tabIndex = 0;
+    cand.dataset.tip = candidateTip(item);
+    els.candidates.appendChild(cand);
+  });
+  const unit = document.createElement('span');
+  unit.className = 'cand-unit';
+  unit.textContent = 'BPM';
+  els.candidates.appendChild(unit);
+}
+
+/** 完整参数 Popover 的两列 Key-Value 内容。 */
+function buildParamRows(data) {
+  const pick = (label) => summaryValue(data, label) || '—';
+  const rows = [
+    { label: '文件大小', value: pick('文件大小') },
+    { label: '声道', value: pick('声道') },
+    { label: '格式', value: pick('格式') },
+    { label: '参与分析', value: pick('参与分析') },
+    { label: '解码器', value: pick('解码器') },
+    { label: '引擎', value: (data.reading && data.reading.engine) || data.engine || '—' },
+    { label: '节拍范围', value: data.tempoRangeText || '—' },
+  ];
+  if (data.reading) {
+    rows.push({ label: '读数区间', value: `${data.reading.audioStartText} → ${data.reading.audioEndText}` });
+    rows.push({ label: '精确读数', value: data.reading.bpmExact });
   }
+  return rows;
 }
 
 function renderReading(data) {
   const reading = data.reading;
   els.bpm.textContent = reading.bpmText;
   state.copyText = reading.copyText || `${reading.bpmText} BPM`;
-  els.conf.textContent = reading.confidenceText;
 
   const percent = reading.confidencePercent;
-  els.confMeter.hidden = percent === null || percent === undefined;
-  els.confBar.style.width = percent ? `${percent}%` : '0%';
-  els.confBar.dataset.level = percent === null || percent === undefined ? 'none' : percent >= 70 ? 'high' : 'low';
-  els.confHint.textContent = reading.confidenceHint;
+  const hasConfidence = percent !== null && percent !== undefined;
+  els.conf.textContent = hasConfidence ? `${percent}%` : '—';
+  els.confRing.style.strokeDasharray = `${CONF_RING_LENGTH}`;
+  const ratio = hasConfidence ? Math.min(1, Math.max(0, percent / 100)) : 0;
+  els.confRing.style.strokeDashoffset = `${CONF_RING_LENGTH * (1 - ratio)}`;
+  els.confWrap.dataset.level = hasConfidence ? (percent >= 70 ? 'high' : 'low') : 'none';
+  els.confWrap.dataset.tip = reading.confidenceHint || '置信度表示这个读数正确的概率';
+  els.confWrap.setAttribute('aria-label', `置信度 ${els.conf.textContent}`);
 
   renderCandidates(reading.candidates);
 
-  const extra = [
-    { label: '引擎（本次）', value: reading.engine },
-    { label: '节拍范围', value: data.tempoRangeText },
-    { label: '读数区间', value: `${reading.audioStartText} → ${reading.audioEndText}` },
-    { label: '精确读数', value: reading.bpmExact },
-  ];
-  fillSummary(els.summary, [...(data.summary || []), ...extra]);
+  els.mDuration.textContent = summaryValue(data, '时长') || '—';
+  els.mRate.textContent = summaryValue(data, '采样率') || '—';
+  const elapsed = summaryValue(data, '耗时');
+  els.mElapsed.textContent = elapsed ? `耗时 ${elapsed.replace(/\s*s$/, 's')}` : '—';
+
+  fillSummary(els.paramsList, buildParamRows(data));
 
   els.noticeCard.hidden = true;
   els.resultCard.hidden = false;
@@ -179,34 +244,52 @@ function rangeLabel() {
 }
 
 /**
- * 收起时显示的一行摘要，分两段：
- *   summary-name   文件名（可被省略号截断）
- *   summary-params 大小 · 引擎 · 节拍范围 · 分析区间 · 读数（不收缩，永远完整可见）
- * 这样文件名再长也不会把 BPM 范围挤掉。
+ * 收起后只显示「文件名 + 状态点」：
+ * 文件大小、时长、tempo 算法、节拍范围、分析区间全部收进悬停 Tooltip。
  */
 function updateSetupSummary() {
   const name = state.file ? state.file.name : '尚未选择音频';
-  const params = [];
-  if (state.file && state.file.sizeText) params.push(state.file.sizeText);
-  params.push(engineSelect.getValue(), `${els.tempoMin.value}–${els.tempoMax.value} BPM`, rangeLabel());
-  if (state.result) {
-    const reading = state.result.found ? state.result.reading : null;
-    params.push(reading ? `读数 ${reading.bpmText} BPM` : '未检出节拍');
-  }
-
-  const paramsText = params.filter(Boolean).join(' · ');
   els.summaryName.textContent = name;
-  els.summaryParams.textContent = paramsText;
-  els.setupSummary.title = `${name} · ${paramsText}`;
+
+  const file = state.result && state.result.file;
+  const audioDuration =
+    Number.isFinite(els.audio.duration) && els.audio.duration > 0 ? formatTime(els.audio.duration) : '';
+  const durationText = (file && file.durationText) || audioDuration;
+
+  const lines = [];
+  if (state.file && state.file.sizeText) lines.push(`文件大小 ${state.file.sizeText}`);
+  if (durationText) lines.push(`时长 ${durationText}`);
+  lines.push(`tempo 算法 ${engineSelect.getValue()}`);
+  lines.push(`节拍范围 ${els.tempoMin.value}–${els.tempoMax.value} BPM`);
+  lines.push(`分析区间 ${rangeLabel()}`);
+  els.setupSummary.dataset.tip = lines.join('\n');
+
+  let text = '待分析';
+  let tone = 'idle';
+  if (state.busy) {
+    text = '分析中';
+    tone = 'busy';
+  } else if (state.result) {
+    text = state.result.found ? '已分析' : '未检出';
+    tone = state.result.found ? 'ok' : 'idle';
+  } else if (state.stampTone === 'error') {
+    text = '不可用';
+    tone = 'err';
+  }
+  els.summaryStateText.textContent = text;
+  els.summaryState.dataset.tone = tone;
 }
 
 function setCollapsed(collapsed) {
   els.setupCard.classList.toggle('collapsed', collapsed);
   els.setupBody.hidden = collapsed;
   els.setupSummary.hidden = !collapsed;
+  els.setupHeading.hidden = collapsed;
+  els.stamp.hidden = collapsed;
   els.setupToggle.setAttribute('aria-expanded', String(!collapsed));
   els.setupToggle.title = collapsed ? '展开' : '收起';
   if (collapsed) updateSetupSummary();
+  else hideTip();
 }
 
 function toggleSetup() {
@@ -434,7 +517,7 @@ async function analyse() {
 
     if (data.found) {
       renderReading(data);
-      setStamp(`${data.file.name} 分析完成（由 Python 计算）`, 'ok');
+      setStamp(`${data.file.name} 分析完成`, 'ok');
     } else {
       renderNotice(data);
       setStamp('未检测到稳定节拍');
@@ -526,6 +609,176 @@ async function loadCapabilities() {
   }
 }
 
+/* ---------------- 统一暗色浮层：Tooltip（任意 [data-tip] 元素悬停 / 聚焦） ---------------- */
+
+const tip = { anchor: null, hideTimer: 0 };
+
+function positionTip(anchor) {
+  const gap = 8;
+  const margin = 8;
+  const a = anchor.getBoundingClientRect();
+  els.tip.hidden = false;
+  const t = els.tip.getBoundingClientRect();
+  const width = t.width;
+  const height = t.height;
+
+  let side = 'top';
+  let top = a.top - height - gap;
+  if (top < margin) {
+    side = 'bottom';
+    top = a.bottom + gap;
+  }
+  let left = a.left + a.width / 2 - width / 2;
+  left = Math.min(window.innerWidth - width - margin, Math.max(margin, left));
+
+  els.tip.dataset.side = side;
+  els.tip.style.left = `${Math.round(left)}px`;
+  els.tip.style.top = `${Math.round(Math.max(margin, top))}px`;
+  const arrowX = Math.min(width - 12, Math.max(12, a.left + a.width / 2 - left));
+  els.tip.style.setProperty('--arrow-x', `${Math.round(arrowX)}px`);
+}
+
+function showTip(anchor) {
+  const text = anchor && anchor.dataset ? anchor.dataset.tip : '';
+  if (!text) return;
+  clearTimeout(tip.hideTimer);
+  tip.anchor = anchor;
+  els.tipText.textContent = text;
+  positionTip(anchor);
+  void els.tip.offsetWidth;
+  els.tip.classList.add('is-visible');
+}
+
+function hideTip() {
+  clearTimeout(tip.hideTimer);
+  tip.anchor = null;
+  els.tip.classList.remove('is-visible');
+  els.tip.hidden = true;
+}
+
+function scheduleHideTip() {
+  clearTimeout(tip.hideTimer);
+  tip.hideTimer = setTimeout(hideTip, 80);
+}
+
+document.addEventListener('mouseover', (event) => {
+  const anchor = event.target instanceof Element ? event.target.closest('[data-tip]') : null;
+  if (!anchor) return;
+  if (anchor === tip.anchor) {
+    clearTimeout(tip.hideTimer);
+    return;
+  }
+  showTip(anchor);
+});
+
+document.addEventListener('mouseout', (event) => {
+  if (!tip.anchor) return;
+  const to = event.relatedTarget;
+  if (to instanceof Node && tip.anchor.contains(to)) return;
+  scheduleHideTip();
+});
+
+document.addEventListener('focusin', (event) => {
+  const anchor = event.target instanceof Element ? event.target.closest('[data-tip]') : null;
+  if (anchor) showTip(anchor);
+});
+
+document.addEventListener('focusout', (event) => {
+  const anchor = event.target instanceof Element ? event.target.closest('[data-tip]') : null;
+  if (anchor && anchor === tip.anchor) scheduleHideTip();
+});
+
+/* ---------------- 完整参数 Popover：悬停或点击 ⓘ 触发 ---------------- */
+
+const pop = { pinned: false, hideTimer: 0 };
+
+function positionPop() {
+  const gap = 10;
+  const margin = 12;
+  const a = els.paramsTrigger.getBoundingClientRect();
+  els.paramsPop.hidden = false;
+  const p = els.paramsPop.getBoundingClientRect();
+  const width = p.width;
+  const height = p.height;
+
+  let side = 'bottom';
+  let top = a.bottom + gap;
+  if (top + height > window.innerHeight - margin) {
+    side = 'top';
+    top = a.top - height - gap;
+    if (top < margin) top = margin;
+  }
+  let left = a.right - width;
+  left = Math.min(window.innerWidth - width - margin, Math.max(margin, left));
+
+  els.paramsPop.dataset.side = side;
+  els.paramsPop.style.left = `${Math.round(left)}px`;
+  els.paramsPop.style.top = `${Math.round(top)}px`;
+  const arrowX = Math.min(width - 16, Math.max(16, a.left + a.width / 2 - left));
+  els.paramsPop.style.setProperty('--arrow-x', `${Math.round(arrowX)}px`);
+}
+
+function openPop(pin) {
+  clearTimeout(pop.hideTimer);
+  if (pin) pop.pinned = true;
+  hideTip();
+  if (els.paramsPop.hidden) positionPop();
+  void els.paramsPop.offsetWidth;
+  els.paramsPop.classList.add('is-visible');
+  els.paramsTrigger.setAttribute('aria-expanded', 'true');
+}
+
+function closePop(force) {
+  clearTimeout(pop.hideTimer);
+  if (pop.pinned && !force) return;
+  pop.pinned = false;
+  els.paramsPop.classList.remove('is-visible');
+  els.paramsTrigger.setAttribute('aria-expanded', 'false');
+  pop.hideTimer = setTimeout(() => {
+    if (!els.paramsPop.classList.contains('is-visible')) els.paramsPop.hidden = true;
+  }, 140);
+}
+
+els.paramsTrigger.addEventListener('mouseenter', () => openPop(false));
+els.paramsTrigger.addEventListener('mouseleave', () => {
+  pop.hideTimer = setTimeout(() => closePop(false), 160);
+});
+els.paramsTrigger.addEventListener('focus', () => openPop(false));
+els.paramsTrigger.addEventListener('blur', () => closePop(true));
+els.paramsTrigger.addEventListener('click', (event) => {
+  event.stopPropagation();
+  if (pop.pinned && els.paramsPop.classList.contains('is-visible')) closePop(true);
+  else openPop(true);
+});
+els.paramsPop.addEventListener('mouseenter', () => clearTimeout(pop.hideTimer));
+els.paramsPop.addEventListener('mouseleave', () => closePop(false));
+
+document.addEventListener('click', (event) => {
+  if (!els.paramsPop.classList.contains('is-visible')) return;
+  if (els.paramsPop.contains(event.target) || els.paramsTrigger.contains(event.target)) return;
+  closePop(true);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  closePop(true);
+  hideTip();
+});
+
+// 浮层是 fixed 定位：滚动 / 改变窗口大小时重新贴回触发元素
+window.addEventListener(
+  'scroll',
+  () => {
+    if (!els.paramsPop.hidden) positionPop();
+    hideTip();
+  },
+  true
+);
+window.addEventListener('resize', () => {
+  if (!els.paramsPop.hidden) positionPop();
+  hideTip();
+});
+
 /* ---------------- 事件 ---------------- */
 
 els.pick.addEventListener('click', openFile);
@@ -539,6 +792,7 @@ els.play.addEventListener('click', togglePlay);
 
 els.audio.addEventListener('loadedmetadata', () => {
   refreshProgress();
+  if (els.setupCard.classList.contains('collapsed')) updateSetupSummary();
   if (!Number.isFinite(els.audio.duration)) {
     const hint = '这个格式无法在页内预览，但仍可以分析。';
     setPlayerHint(hint);

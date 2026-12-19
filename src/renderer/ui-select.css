@@ -87,7 +87,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 9px;
   background: var(--bg-elev);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--line-hi);
+  box-shadow: var(--shadow-lift), inset 0 1px 0 var(--line-hi);
   overflow-y: auto;
   outline: none;
   /* 弹层每次打开都重建，所以这段入场动画天然只播一次 */
@@ -143,10 +143,6 @@
 }
 
 /* 浅色主题：弹层阴影收敛一点，避免发灰 */
-[data-theme="light"] .ui-select-menu {
-  box-shadow: 0 10px 24px rgba(23, 33, 48, 0.14);
-}
-
 [data-theme="light"] .ui-select-trigger {
-  background: #ffffff;
+  background: var(--bg-elev);
 }

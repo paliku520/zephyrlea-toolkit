@@ -14,8 +14,7 @@
   <body>
     <h1>BPM 测试</h1>
     <p class="lead">
-      音频解码与节拍检测全部在 Python 侧完成，本页只负责渲染读数。
-      一个音频文件进来，出速度（BPM）、置信度与半速/倍速候选。
+      导入一个音频文件，得到速度（BPM）、置信度与半速/倍速候选读数；解码与节拍检测在后台完成，本页只负责渲染结果。
     </p>
 
     <div class="banner" id="capability" hidden>
@@ -25,7 +24,14 @@
 
     <div class="card" id="setup-card">
       <div class="card-head" id="setup-head">
-        <h2>音频与分析设置</h2>
+        <h2 id="setup-heading">音频与分析设置</h2>
+        <p class="setup-summary" id="setup-summary" hidden>
+          <span class="summary-name" id="summary-name"></span>
+          <span class="summary-state" id="summary-state" data-tone="idle">
+            <i class="dot" aria-hidden="true"></i>
+            <span id="summary-state-text">待分析</span>
+          </span>
+        </p>
         <span class="meta card-stamp" id="stamp"></span>
         <button
           class="card-toggle"
@@ -39,11 +45,6 @@
           <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
         </button>
       </div>
-
-      <p class="setup-summary" id="setup-summary" hidden>
-        <span class="summary-name" id="summary-name"></span>
-        <span class="summary-params" id="summary-params"></span>
-      </p>
 
       <div id="setup-body">
         <div id="import-body">
@@ -116,12 +117,19 @@
       <audio id="audio" preload="metadata"></audio>
     </div>
 
-    <div class="card" id="result-card" hidden>
-      <h2>读数</h2>
+    <div class="card result" id="result-card" hidden>
+      <div class="result-head">
+        <h2>读数</h2>
+        <div class="result-actions">
+          <span class="meta export-stamp" id="export-stamp"></span>
+          <button class="btn-ghost" id="export" type="button" disabled>导出 JSON</button>
+        </div>
+      </div>
+
       <div class="hero">
-        <div class="hero-bpm">
-          <strong id="bpm">—</strong>
-          <span>BPM</span>
+        <div class="hero-main">
+          <strong class="hero-num" id="bpm">—</strong>
+          <span class="hero-unit">BPM</span>
           <button class="copy-btn" id="copy-bpm" type="button" title="复制 BPM 读数" aria-label="复制 BPM 读数">
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <rect x="5.5" y="5.5" width="8" height="8" rx="1.6" />
@@ -129,27 +137,40 @@
             </svg>
           </button>
         </div>
-        <div class="hero-side">
-          <div class="conf-row">
-            <span>置信度</span>
-            <strong id="conf">—</strong>
-          </div>
-          <div class="meter" id="conf-meter" hidden><i id="conf-bar"></i></div>
-          <p class="meta" id="conf-hint"></p>
+        <div class="conf" id="conf-wrap" tabindex="0" role="img" aria-label="置信度">
+          <span class="conf-ring-wrap">
+            <svg class="conf-ring" viewBox="0 0 48 48" aria-hidden="true">
+              <circle class="ring-track" cx="24" cy="24" r="20" />
+              <circle class="ring-fill" id="conf-ring" cx="24" cy="24" r="20" />
+            </svg>
+            <span class="conf-val" id="conf">—</span>
+          </span>
+          <span class="conf-caption">置信度</span>
         </div>
       </div>
 
-      <div id="candidates-wrap" hidden>
-        <h3 class="sub-heading">候选读数（半速 / 倍速容易读错的曲子会同时出现在这里）</h3>
-        <div class="chips" id="candidates"></div>
-      </div>
+      <p class="candidates" id="candidates-wrap" hidden>
+        <span class="candidates-label">候选：</span>
+        <span class="candidates-list" id="candidates"></span>
+      </p>
 
-      <h3 class="sub-heading">文件与参数</h3>
-      <dl class="kv" id="summary"></dl>
-
-      <div class="row actions">
-        <button class="primary" id="export" type="button" disabled>导出 JSON</button>
-        <span class="meta" id="export-stamp"></span>
+      <div class="metrics">
+        <span class="metric" id="m-duration">—</span>
+        <span class="metric" id="m-rate">—</span>
+        <span class="metric" id="m-elapsed">—</span>
+        <button
+          class="params-trigger"
+          id="params-trigger"
+          type="button"
+          aria-expanded="false"
+          aria-controls="params-pop"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.2" />
+            <path d="M8 7.2v3.6M8 5.1v.2" />
+          </svg>
+          <span>完整参数</span>
+        </button>
       </div>
     </div>
 
@@ -164,8 +185,18 @@
       <a href="https://github.com/dlepaux/realtime-bpm-analyzer" target="_blank" rel="noreferrer"
         >dlepaux/realtime-bpm-analyzer</a
       >
-      （Apache-2.0）官方 Python 移植版 <code>realtime-bpm-analyzer</code>；本页只做解码与展示，不修改算法。
+      （Apache-2.0）官方移植版 <code>realtime-bpm-analyzer</code>；本页只做解码与展示，不修改算法。
     </footer>
+
+    <div class="float-tip" id="ui-tip" role="tooltip" hidden>
+      <span class="float-arrow" aria-hidden="true"></span>
+      <span id="ui-tip-text"></span>
+    </div>
+
+    <div class="float-pop" id="params-pop" role="dialog" aria-label="完整参数" hidden>
+      <span class="float-arrow" aria-hidden="true"></span>
+      <dl class="pop-kv" id="params-list"></dl>
+    </div>
 
     <script src="../../src/renderer/ui-select.js"></script>
     <script src="../../src/renderer/number-stepper.js"></script>

@@ -39,17 +39,17 @@
 
 .toast--success {
   --toast-color: var(--ok);
-  --toast-soft: rgba(63, 185, 80, 0.16);
+  --toast-soft: color-mix(in srgb, var(--ok) 16%, transparent);
 }
 
 .toast--warning {
   --toast-color: var(--warn);
-  --toast-soft: rgba(210, 153, 34, 0.16);
+  --toast-soft: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 .toast--error {
   --toast-color: var(--err);
-  --toast-soft: rgba(248, 81, 73, 0.16);
+  --toast-soft: color-mix(in srgb, var(--err) 16%, transparent);
 }
 
 /* 退场：向右轻推 + 收一点，给下面的卡片让位 */

@@ -322,7 +322,7 @@
 
 button.primary.danger {
   border-color: var(--err);
-  background: rgba(248, 81, 73, 0.12);
+  background: color-mix(in srgb, var(--err) 12%, transparent);
   color: var(--err);
 }
 

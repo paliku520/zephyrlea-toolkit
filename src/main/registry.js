@@ -94,7 +94,7 @@ const registry = [
     kind: 'tool',
     name: 'BPM 测试',
     icon: 'music',
-    description: '音频速度检测：解码与节拍计算全在 Python 侧，算法借自 realtime-bpm-analyzer',
+    description: '音频速度检测：解码与节拍计算在后台完成，算法借自 realtime-bpm-analyzer',
     html: 'tools/bpm-analyzer/index.html',
     python: 'python/tools/bpm_analyzer.py',
     lifecycle: 'idle',
