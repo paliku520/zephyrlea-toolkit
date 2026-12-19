@@ -11,10 +11,11 @@
  * 每个工具一个常驻进程，由 ToolManager 统一托管。
  */
 
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const readline = require('node:readline');
 const { EventEmitter } = require('node:events');
 const { getLogFile, createLogger } = require('./logger');
+const { APP_ROOT } = require('./registry');
 
 const DEFAULT_TIMEOUT = 20000;
 
@@ -50,8 +51,9 @@ class PythonBridge extends EventEmitter {
   /**
    * 对外暴露的 pid。
    *
-   * Windows 上 .venv/Scripts/python.exe 只是一个转发层，真正执行脚本的是它
-   * 拉起的子进程，所以 spawn 拿到的 pid 与 Python 自报的 pid 不同。
+   * Windows 上 .venv/Scripts/python.exe 只是转发层，真正执行脚本的是它
+   * 拉起的子进程；打包态的 PyInstaller onefile backend.exe 同样有引导进程
+   * 再拉真实 Python 子进程，所以 spawn 拿到的 pid 与 Python 自报的 pid 不同。
    * 握手完成后优先用 initialize 返回的真实 pid，避免用户看到两个对不上的数字。
    */
   get pid() {
@@ -101,7 +103,7 @@ class PythonBridge extends EventEmitter {
         fn(value);
       };
 
-      this.log.info(`启动 Python 进程: ${this.interpreter.command} ${this.scriptPath}`);
+      this.log.info(`启动后端进程: ${this.interpreter.command} ${this.scriptPath}`);
 
       const child = spawn(
         this.interpreter.command,
@@ -110,6 +112,8 @@ class PythonBridge extends EventEmitter {
           cwd: this.cwd,
           env: {
             ...process.env,
+            // 后端据此定位 data/ 与 logs/（开发态=项目根，打包态=安装目录）
+            ZEPHYR_APP_ROOT: APP_ROOT,
             PYTHONUTF8: '1',
             PYTHONIOENCODING: 'utf-8',
             PYTHONUNBUFFERED: '1',
@@ -126,9 +130,13 @@ class PythonBridge extends EventEmitter {
       this.child = child;
 
       child.on('error', (error) => {
-        const hint = error.code === 'ENOENT'
-          ? `找不到 Python 解释器：${this.interpreter.command}（可用 ZEPHYR_PYTHON 指定路径）`
-          : error.message;
+        const backendMode = this.interpreter && this.interpreter.mode === 'backend';
+        const hint =
+          error.code === 'ENOENT'
+            ? backendMode
+              ? `找不到后端程序：${this.interpreter.command}（应为安装目录下的 backend.exe，可用 ZEPHYR_BACKEND 指定路径）`
+              : `找不到 Python 解释器：${this.interpreter.command}（可用 ZEPHYR_PYTHON 指定路径）`
+            : error.message;
         this._setState('failed');
         finish(reject, new RpcError(hint, 'ESPAWN'));
       });
@@ -245,23 +253,49 @@ class PythonBridge extends EventEmitter {
     this.pending.clear();
   }
 
-  /** 优雅关闭：先 shutdown 通知，超时后强杀。 */
+  /** 强制结束整个进程树：onefile backend.exe / venv 转发层都会再拉一个真实 Python 子进程。 */
+  _killTree(child) {
+    if (!child) return;
+    const infoPid = this.info && this.info.pid;
+
+    if (process.platform === 'win32' && child.pid) {
+      try {
+        const result = spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+          windowsHide: true,
+          stdio: 'ignore',
+        });
+        if (!result.error) return;
+      } catch {
+        /* 退回下面的直接 kill */
+      }
+    }
+
+    try {
+      if (infoPid && infoPid !== child.pid) process.kill(infoPid);
+    } catch {
+      /* 子进程可能已退出 */
+    }
+    try {
+      child.kill();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** 优雅关闭：先 shutdown 通知，超时后强杀整个进程树。 */
   async dispose({ graceMs = 800 } = {}) {
     const child = this.child;
     if (!child) return;
     this.disposing = true;
 
+    // onefile backend.exe 退出后引导进程还要清理临时解包目录，多给一点时间
+    const waitMs = this.interpreter && this.interpreter.mode === 'backend' ? Math.max(graceMs, 2500) : graceMs;
+
     this.notify('shutdown');
     const exited = new Promise((resolve) => child.once('exit', resolve));
-    const killer = setTimeout(() => {
-      try {
-        child.kill();
-      } catch {
-        /* ignore */
-      }
-    }, graceMs);
+    const killer = setTimeout(() => this._killTree(child), waitMs);
 
-    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, graceMs + 600))]);
+    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, waitMs + 600))]);
     clearTimeout(killer);
     this.child = null;
     this._setState('stopped');
@@ -271,11 +305,7 @@ class PythonBridge extends EventEmitter {
   killSync() {
     if (!this.child) return;
     this.disposing = true;
-    try {
-      this.child.kill();
-    } catch {
-      /* ignore */
-    }
+    this._killTree(this.child);
     this.child = null;
   }
 }

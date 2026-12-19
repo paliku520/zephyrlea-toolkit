@@ -258,10 +258,11 @@ async function refreshInfo() {
     state.procs = info.processes || [];
 
     const py = info.runtime?.python || {};
+    const backendMode = py.mode === 'backend';
     els.meta.textContent = [
       `v${info.version || '?'}`,
       `Electron ${info.runtime?.electron || '?'}`,
-      `Python ${py.ok === false ? '不可用' : py.version || '?'}（${py.source || '?'}）`,
+      `${backendMode ? '后端' : 'Python'} ${py.ok === false ? '不可用' : py.version || '?'}（${py.source || '?'}）`,
       `日志 ${(info.paths?.logFile || '').split(/[\\/]/).pop()}`,
     ].join(' · ');
 

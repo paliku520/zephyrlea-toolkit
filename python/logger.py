@@ -60,11 +60,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable
 
+from paths import app_root
+
 LOG_DIR_ENV = "ZEPHYR_LOG_DIR"
 LOG_FILE_ENV = "ZEPHYR_LOG_FILE"
 LOG_LEVEL_ENV = "ZEPHYR_LOG_LEVEL"
 
-DEFAULT_LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
+# 开发态 = <项目根>/logs；打包态 = <安装目录>/logs（见 paths.py）
+DEFAULT_LOG_DIR = app_root() / "logs"
 
 _RESET = "\x1b[0m"
 _LEVEL_COLORS = {

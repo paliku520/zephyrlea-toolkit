@@ -1,0 +1,5 @@
+# 打包后端（backend.exe）所需的构建依赖，装进项目 .venv 即可
+#
+# 安装：pip install -r python/requirements-build.txt
+# 只影响 npm run pack:backend / npm run pack，运行应用不需要。
+pyinstaller>=6.10

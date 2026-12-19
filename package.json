@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "ZephyrLea Toolkit — 基于 Electron + Python 的模块化桌面工具集",
-  "author": "paliku520(ZephyrLea)",
+  "author": {
+    "name": "paliku520(ZephyrLea)"
+  },
   "license": "MIT",
   "main": "src/main/index.js",
   "engines": {
@@ -20,9 +22,62 @@
     "version:sync": "node scripts/version.js --sync",
     "eol:check": "node scripts/eol.js",
     "eol:fix": "node scripts/eol.js --fix",
-    "icon:build": "node scripts/icon-build.js"
+    "icon:build": "node scripts/icon-build.js",
+    "pack:backend": "node scripts/pack-backend.js",
+    "pack": "node scripts/pack.js",
+    "pack:dir": "node scripts/pack.js --dir"
   },
   "devDependencies": {
-    "electron": "^31.0.0"
+    "electron": "^31.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.zephyrlea.toolkit",
+    "productName": "ZephyrLea Toolkit",
+    "executableName": "ZephyrLeaToolkit",
+    "copyright": "Copyright © 2026 paliku520(ZephyrLea)",
+    "artifactName": "ZephyrLeaToolkit-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "tools/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "build/backend/dist/backend.exe",
+        "to": "backend.exe"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "icon": "assets/iron-origin.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ZephyrLea Toolkit",
+      "uninstallDisplayName": "ZephyrLea Toolkit ${version}"
+    }
   }
 }

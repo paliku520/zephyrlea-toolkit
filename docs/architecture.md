@@ -38,8 +38,9 @@ Python 工具进程 → 计算 → 结果写 stdout → 原路返回，前端只
   空闲时长在 **设置 → 高级设置 → 运行时 → 空闲释放** 里选：立即退出 / 1 / 5 / 15 / 30 分钟，默认 5 分钟，改完立即生效（不用重启应用）。`ZEPHYR_IDLE_TIMEOUT` 环境变量优先于设置项：单位秒，`0` 表示立即释放、`off` 表示关闭，便于临时调试。
 - 释放时**先摘除条目再优雅关闭**，正在处理请求（pending 非空）的进程会跳过本轮，不会打断在途调用；进程退出后按需重新 spawn，调用方无感。
 - 工具之间状态隔离，单个进程崩溃不影响其他工具；可在调试控制台里单独重启该后端。
-- 解释器查找顺序：`ZEPHYR_PYTHON` 环境变量 → 项目 `.venv` → 系统 `python`。
-- 退出时先停止事件推送与空闲清扫，再同步 kill 所有子进程，避免 Windows 上残留孤儿进程。
+- **开发态与打包态的后端形态**：开发态由 `python-config.js` 解析解释器（`ZEPHYR_PYTHON` 环境变量 → 项目 `.venv` → 系统 `python`），直接跑 `python/tools/*.py` 与 `python/system/*.py`；打包态统一使用安装目录下的 `backend.exe`，通过 `backend.exe <入口 id>`（`system` / `bpm-analyzer`，入口表在 `python/backend.py`）分发。两种形态对主进程都是同一个 JSON-RPC 子进程模型，前端与协议无感知。
+- **应用根目录**：开发态为项目根；打包态为主程序 exe 所在目录（安装目录），`data/` 与 `logs/` 固定在应用根下。主进程由 `registry.js` 计算并下发 `ZEPHYR_APP_ROOT`，Python 侧用 `python/paths.py` 的 `app_root()` 保持同一口径（冻结运行按 `sys.executable` 所在目录）。
+- 退出时先停止事件推送与空闲清扫，再同步结束所有子进程；Windows 上用 `taskkill /T /F` 结束整棵进程树（`.venv` 转发层 / PyInstaller onefile 引导进程都会再拉起真实 Python 子进程），避免残留孤儿进程。
 
 ## 协议约定
 

@@ -29,6 +29,8 @@ const SKIP_DIRS = new Set([
   '.tmp',
   '__pycache__',
   '.workbuddy',
+  'build',
+  'dist',
 ]);
 
 const shouldFix = process.argv.includes('--fix');

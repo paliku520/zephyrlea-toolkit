@@ -42,11 +42,13 @@ import file_io  # noqa: E402
 
 from __version__ import APP_NAME, __version__ as APP_VERSION  # noqa: E402
 from logger import LOG_DIR_ENV, LOG_FILE_ENV  # noqa: E402
+from paths import app_root  # noqa: E402
 from rpc import RpcError, Server  # noqa: E402
 
 SERVER_NAME = "system"
 
-PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[2]
+# 开发态 = 项目根；打包态 = 安装目录（backend.exe 旁，data/ 与 logs/ 同在这里）
+PROJECT_ROOT = app_root()
 DATA_DIR = PROJECT_ROOT / "data"
 SETTINGS_PATH = DATA_DIR / "setting.json"
 

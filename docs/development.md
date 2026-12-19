@@ -2,7 +2,7 @@
 
 [← 返回 README](../README.md)
 
-日常改代码会碰到的三件事：加一个工具、页面能调哪些外壳能力、以及版本号与换行符这两条仓库约定。
+日常改代码会碰到的几件事：加一个工具、页面能调哪些外壳能力、打包发布，以及版本号与换行符这两条仓库约定。
 
 ## 新增一个工具
 
@@ -32,7 +32,7 @@
        raise SystemExit(server.serve_forever())
    ```
 
-3. 在 `src/main/registry.js` 追加一条 `kind: 'tool'` 的记录（id / name / icon / description / html / python），菜单、主页卡片与进程路由自动生效，无需改任何前端代码。
+3. 在 `src/main/registry.js` 追加一条 `kind: 'tool'` 的记录（id / name / icon / description / html / python），菜单、主页卡片与进程路由自动生效，无需改任何前端代码。打包态由 `backend.exe <入口 id>` 统一拉起后端，因此还要把新工具 id 与模块路径登记到 `python/backend.py` 的 `ENTRY_MODULES`（如 `'my-tool': 'tools.my_tool'`），否则打包后找不到入口。
 
    `lifecycle` 决定后端进程什么时候退出：`idle`（默认，空闲超时释放）、`persistent`（常驻，如设置服务）、`once`（每次调用结束就退，适合无状态的批处理）。`idle` 的具体时长统一由设置页的「空闲释放」控制，不用在注册表里写死。三种模式的细节见[进程模型](./architecture.md#进程模型)。
 
@@ -199,6 +199,49 @@ npm run icon:build     # 等价于 electron scripts/make-icon.js
   否则 `electron xxx.js` 会退化成 Node 运行，拿不到 `nativeImage`；
 - 换图后记得同时更新侧边栏用的 `iron-origin.jpg`（或改 `index.html` 里的引用），窗口图标读的是 ico。
 
+## 打包发布
+
+前置依赖（只需装一次，运行应用不需要）：
+
+```bash
+npm install                                    # 含 electron-builder（devDependencies）
+.venv\Scripts\python.exe -m pip install -r python\requirements-build.txt   # PyInstaller
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `npm run pack` | 同步版本 → 构建 `backend.exe` → electron-builder 生成 NSIS 安装包 + 免安装 zip（`dist/`） |
+| `npm run pack:dir` | 只生成解包目录 `dist/win-unpacked/`，用于快速自测 |
+| `npm run pack:backend` | 只构建 `build/backend/dist/backend.exe` |
+| `npm run pack -- --skip-backend` | 复用已有 `backend.exe`，只重打 Electron 侧 |
+
+流程（`scripts/pack.js`）：
+
+1. `version:sync`：把 `python/__version__.py` 同步进 `package.json`；
+2. `pack:backend`（`scripts/pack-backend.js`）：以 `python/backend.py` 为入口用 PyInstaller 打 onefile `backend.exe`，输出 `build/backend/dist/backend.exe`；同时按 `__version__.py` 生成 Windows 版本资源（产品名 / 公司 / 版权 / 版本），并收集 `_soundfile_data`（libsndfile）、`realtime_bpm_analyzer`、`numpy` 等依赖；
+3. electron-builder：按 `package.json` 的 `build` 字段出 NSIS 安装包与 zip，用 `extraFiles` 把 `backend.exe` 放到安装目录根（与主程序同级）。
+
+运行期与开发态的差异：
+
+- **后端启动**：`src/main/registry.js` 的 `isPackaged` 判定打包态；开发态用 `.venv` 的 Python 跑 `python/tools/*.py`，打包态改为 `backend.exe <入口 id>`（入口表见 `python/backend.py` 的 `ENTRY_MODULES`）。仍是「一个入口一个子进程」，JSON-RPC 协议与 `idle / persistent / once` 生命周期不变。
+- **数据与日志**：开发态 `APP_ROOT` 为项目根；打包态 `APP_ROOT = path.dirname(process.execPath)`（安装目录），`data/`、`logs/` 固定在主程序旁。主进程通过 `registry.js` 取路径，并向子进程下发 `ZEPHYR_APP_ROOT`；Python 侧统一用 `python/paths.py` 的 `app_root()`（冻结运行按 `sys.executable` 所在目录）。安装包默认按用户安装到可写目录（`perMachine: false`）。
+- **进程树清理**：onefile `backend.exe` 由引导进程再拉起真实 Python 子进程；`python-bridge.js` 握手后使用 `initialize` 返回的真实 pid，超时/退出用 `taskkill /pid <pid> /T /F` 结束整棵进程树，避免残留孤儿，优雅关闭会多给 onefile 一点临时目录清理时间。
+- **版本号与运行时来源**：打包态主进程优先读 Electron `app.getVersion()`（来自同步后的 `package.json`），不依赖安装目录里存在 `python/__version__.py`；`probeVersion` 在打包态改调 `backend.exe --version`，设置页/调试控制台会显示「后端版本 / 后端来源 / 后端路径」。
+
+软件信息统一维护在 `package.json` 的 `build` 字段：
+
+| 字段 | 值 |
+| --- | --- |
+| `appId` | `com.zephyrlea.toolkit` |
+| `productName` | `ZephyrLea Toolkit` |
+| `executableName` | `ZephyrLeaToolkit`（主程序 `ZephyrLeaToolkit.exe`） |
+| 发布者 / 版权 | `paliku520(ZephyrLea)` / `Copyright © 2026 paliku520(ZephyrLea)` |
+| 图标 | `assets/iron-origin.ico`（安装包、主程序与 `backend.exe` 共用） |
+| 版本 | `python/__version__.py`（打包脚本自动同步） |
+
+> `author.name` 会成为主程序 exe 的 CompanyName；electron-builder 按 npm author 语法解析，括号内会被当作主页 URL，因此 CompanyName 实际显示为 `paliku520`，完整署名保留在版权与 ProductName 等字段；`backend.exe` 的版本资源由脚本直接生成，CompanyName 为完整的 `paliku520(ZephyrLea)`。
+> 安装包未做代码签名，首次运行可能出现 Windows SmartScreen 提示；需要签名时在 `build.win` 里补证书配置。
+
 ## 版本号
 
 唯一来源是 **`python/__version__.py`**：
@@ -211,7 +254,7 @@ __version__ = "0.1.0"   # 语义化版本 MAJOR.MINOR.PATCH，可带 -rc.1 / +bu
 
 主进程用 `src/main/version.js` 直接读取该文件并做语义化校验，**不会为此启动 Python**；格式不合法时回退 `0.0.0` 并记一条 WARN，不影响启动。
 
-`package.json` 的 `version` 只被打包工具读取，日常无需关心；打包前执行一次 `npm run version:sync` 即可。
+`package.json` 的 `version` 只被打包工具读取，日常无需关心；打包前执行一次 `npm run version:sync` 即可（`npm run pack` 会自动执行）。打包态主进程优先读取 Electron 的 `app.getVersion()`（来自同步后的 `package.json`），开发态仍直接读 `python/__version__.py`。
 
 ## 换行符
 

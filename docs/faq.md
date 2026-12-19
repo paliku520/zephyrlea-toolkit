@@ -12,8 +12,14 @@
 **报 `Cannot read properties of undefined (reading 'whenReady')`**
 说明 `ELECTRON_RUN_AS_NODE=1` 被继承进了环境（常见于从 Electron 版 IDE 的终端里启动），Electron 退化成了纯 Node。启动前清掉即可，例如 `env -u ELECTRON_RUN_AS_NODE npm start`。
 
-**Windows 上为什么会有两个 python 进程？**
-`.venv/Scripts/python.exe` 只是转发层，会再拉起一个子进程执行脚本。桥接层握手完成后统一改用 `initialize` 返回的真实 pid，因此日志与调试控制台里看到的是真解释器。退出时转发层被 kill，子进程读到 stdin EOF 后自行退出，不会残留孤儿进程。
+**Windows 上为什么会有两个 python / backend.exe 进程？**
+开发态 `.venv/Scripts/python.exe` 只是转发层，会再拉起一个子进程执行脚本；打包态的 PyInstaller onefile `backend.exe` 同样由引导进程解包后再拉起真实 Python 子进程。桥接层握手完成后统一改用 `initialize` 返回的真实 pid，因此日志与调试控制台里看到的是真解释器。退出/释放时主进程会结束整棵进程树，不会残留孤儿进程。
+
+**打包版提示找不到后端 / 后端启动失败？**
+确认安装目录里 `backend.exe` 与主程序 `ZephyrLeaToolkit.exe` 同级（zip 请完整解压，不要只拷走主程序）；也可临时用 `ZEPHYR_BACKEND` 环境变量指定 `backend.exe` 路径。调试控制台里「后端来源 / 后端路径」能确认实际使用的是哪个程序。
+
+**打包版的数据和日志写到哪里？**
+写在安装目录旁（与主程序同级的 `data/` 与 `logs/`），不是用户 AppData。安装包默认按用户安装到可写目录（`%LOCALAPPDATA%\Programs` 下，可自行改路径）；如果手动把程序放到只读目录，设置与日志会写入失败。开发态仍写在项目根目录。
 
 **为什么某个工具用完之后 Python 进程就没了？**
 这是空闲自动释放：默认 5 分钟没有调用就关闭该后端，省内存；下次点按钮时会自动重新拉起，只是首次多等约 200–400ms。在 设置 → 高级设置 → 运行时 → 空闲释放 里可以改成「立即退出」或 1/5/15/30 分钟，改完立即生效；系统服务属于 `persistent`，不受影响。

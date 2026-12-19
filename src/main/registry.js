@@ -26,6 +26,21 @@ const fs = require('node:fs');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 
+// 运行方式判定：主进程跑在打包后的 exe 里为 true；开发态（electron . / 纯 Node）为 false。
+// 纯 Node 侧（scripts/selftest.js 等）没有 process.resourcesPath，因此仍按项目根处理。
+const isPackaged = Boolean(process.resourcesPath) && !process.defaultApp;
+
+// 应用根目录：开发态 = 项目根；打包态 = 主程序 exe 所在目录（安装目录）。
+// data/ 与 logs/ 都固定挂在这里（打包后即安装目录旁，Python 后端同口径见 python/paths.py）。
+const APP_ROOT = isPackaged ? path.dirname(process.execPath) : PROJECT_ROOT;
+const DATA_DIR = path.join(APP_ROOT, 'data');
+const LOG_DIR = path.join(APP_ROOT, 'logs');
+
+// 打包态统一后端：由 electron-builder 的 extraFiles 放到安装目录根，与主程序并列。
+const BACKEND_EXE = process.env.ZEPHYR_BACKEND
+  ? path.resolve(process.env.ZEPHYR_BACKEND)
+  : path.join(APP_ROOT, 'backend.exe');
+
 const registry = [
   // ---------------- 内置页面 ----------------
   {
@@ -135,7 +150,8 @@ function validateRegistry() {
     if (entry.html && !fs.existsSync(path.join(PROJECT_ROOT, entry.html))) {
       problems.push(`[${label}] 缺少页面: ${entry.html}`);
     }
-    if (entry.python && !fs.existsSync(path.join(PROJECT_ROOT, entry.python))) {
+    // 打包态的后端脚本已编进 backend.exe，不再校验 python 源文件是否存在
+    if (entry.python && !isPackaged && !fs.existsSync(path.join(PROJECT_ROOT, entry.python))) {
       problems.push(`[${label}] 缺少后端脚本: ${entry.python}`);
     }
 
@@ -150,11 +166,20 @@ function validateRegistry() {
       problems.push(`[${label}] 系统服务必须声明 python`);
     }
   }
+
+  if (isPackaged && !fs.existsSync(BACKEND_EXE)) {
+    problems.push(`[backend] 缺少打包后端 backend.exe: ${BACKEND_EXE}`);
+  }
   return problems;
 }
 
 module.exports = {
   PROJECT_ROOT,
+  APP_ROOT,
+  isPackaged,
+  BACKEND_EXE,
+  DATA_DIR,
+  LOG_DIR,
   registry,
   getEntry,
   publicToolList,

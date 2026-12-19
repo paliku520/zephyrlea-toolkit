@@ -182,14 +182,15 @@ async function loadRuntime() {
 
   const info = await window.ToolBridge.shell('app.runtime');
   const py = info.python || {};
+  const backendMode = py.mode === 'backend';
   const rows = [
     ['应用版本', info.version ? `v${info.version}` : '—'],
     ['Electron', info.electron || '—'],
     ['Node', info.node || '—'],
     ['Electron 平台', info.platform || '—'],
-    ['Python 版本', py.ok === false ? `不可用（${py.error || py.command}）` : py.version || '?'],
-    ['解释器来源', py.source || '—'],
-    ['解释器路径', py.command || '—'],
+    [backendMode ? '后端版本' : 'Python 版本', py.ok === false ? `不可用（${py.error || py.command}）` : py.version || '?'],
+    [backendMode ? '后端来源' : '解释器来源', py.source || '—'],
+    [backendMode ? '后端路径' : '解释器路径', py.command || '—'],
     ['数据目录', info.paths?.dataDir || '—'],
     ['配置文件', info.paths?.settingFile || '—'],
     ['运行中的后端', String((info.processes || []).length)],

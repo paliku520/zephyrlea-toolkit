@@ -13,9 +13,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PROJECT_ROOT } = require('./registry');
+const { DATA_DIR } = require('./registry');
 
-const DATA_DIR = path.join(PROJECT_ROOT, 'data');
 const SETTINGS_FILE = path.join(DATA_DIR, 'setting.json');
 
 // 后端进程空闲释放的档位（分钟）：0 = 每次调用结束立即释放

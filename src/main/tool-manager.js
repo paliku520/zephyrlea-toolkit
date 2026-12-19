@@ -23,7 +23,7 @@
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
-const { PROJECT_ROOT, getEntry } = require('./registry');
+const { PROJECT_ROOT, APP_ROOT, getEntry } = require('./registry');
 const { resolvePython } = require('./python-config');
 const { PythonBridge, RpcError } = require('./python-bridge');
 const { createLogger } = require('./logger');
@@ -198,11 +198,13 @@ class ToolManager extends EventEmitter {
 
     let bridge = this.bridges.get(toolId);
     if (!bridge) {
+      const backendMode = this.interpreter.mode === 'backend';
       bridge = new PythonBridge({
         toolId,
-        scriptPath: path.join(PROJECT_ROOT, tool.python),
+        // 开发态传后端脚本路径；打包态传注册表入口 id（backend.exe <id>）
+        scriptPath: backendMode ? toolId : path.join(PROJECT_ROOT, tool.python),
         interpreter: this.interpreter,
-        cwd: PROJECT_ROOT,
+        cwd: backendMode ? APP_ROOT : PROJECT_ROOT,
       });
       bridge.on('state', (payload) => this.emit('status', payload));
       bridge.on('log', (payload) => this.emit('log', payload));

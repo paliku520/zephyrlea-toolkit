@@ -13,7 +13,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const { PROJECT_ROOT } = require('./registry');
+const { LOG_DIR: DEFAULT_LOG_DIR } = require('./registry');
 
 const LOG_DIR_ENV = 'ZEPHYR_LOG_DIR';
 const LOG_FILE_ENV = 'ZEPHYR_LOG_FILE';
@@ -21,7 +21,7 @@ const LOG_LEVEL_ENV = 'ZEPHYR_LOG_LEVEL';
 
 const LOG_DIR = process.env[LOG_DIR_ENV]
   ? path.resolve(process.env[LOG_DIR_ENV])
-  : path.join(PROJECT_ROOT, 'logs');
+  : DEFAULT_LOG_DIR;
 
 const LEVEL_ORDER = { debug: 10, info: 20, warn: 30, error: 40 };
 const LEVEL_LABEL = { debug: 'DEBUG', info: 'INFO', warn: 'WARN', error: 'ERROR' };

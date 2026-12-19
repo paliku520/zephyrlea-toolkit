@@ -10,13 +10,29 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PROJECT_ROOT } = require('./registry');
+const { PROJECT_ROOT, isPackaged } = require('./registry');
 
 const VERSION_FILE = path.join(PROJECT_ROOT, 'python', '__version__.py');
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const FALLBACK = '0.0.0';
 
+/** 打包态优先读 Electron 的 app.getVersion()（由 package.json 提供，打包前已与 __version__.py 同步）。 */
+function readPackagedVersion() {
+  try {
+    const { app } = require('electron');
+    const version = app && typeof app.getVersion === 'function' ? String(app.getVersion() || '').trim() : '';
+    if (SEMVER.test(version)) return { version, error: null };
+    return { version: FALLBACK, error: `Electron 返回的版本号不符合语义化格式：${version || '(空)'}` };
+  } catch (error) {
+    return null;
+  }
+}
+
 function readAppVersion() {
+  if (isPackaged) {
+    const packaged = readPackagedVersion();
+    if (packaged) return packaged;
+  }
   try {
     const content = fs.readFileSync(VERSION_FILE, 'utf8');
     const match = /^__version__\s*=\s*["']([^"']+)["']/m.exec(content);

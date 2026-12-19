@@ -11,7 +11,7 @@
 const { ipcMain, BrowserWindow, clipboard, shell, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { publicToolList, publicPageList, routeTable, getEntry, PROJECT_ROOT } = require('./registry');
+const { publicToolList, publicPageList, routeTable, getEntry, APP_ROOT } = require('./registry');
 const { probeVersion } = require('./python-config');
 const { createLogger, getLogFile, getLogDir } = require('./logger');
 const { DATA_DIR, SETTINGS_FILE } = require('./settings');
@@ -138,6 +138,7 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
       devMode: Boolean(devMode),
       paths: { dataDir: DATA_DIR, settingFile: SETTINGS_FILE },
       python: {
+        mode: interpreter.mode || 'python',
         source: interpreter.source,
         command: interpreter.command,
         ok: probe.ok,
@@ -216,6 +217,7 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
         chrome: process.versions.chrome,
         platform: `${process.platform}/${process.arch}`,
         python: {
+          mode: interpreter.mode || 'python',
           source: interpreter.source,
           command: interpreter.command,
           ok: probe.ok,
@@ -224,7 +226,7 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
         },
       },
       paths: {
-        projectRoot: PROJECT_ROOT,
+        projectRoot: APP_ROOT,
         logFile: getLogFile(),
         logDir: getLogDir(),
         dataDir: DATA_DIR,
