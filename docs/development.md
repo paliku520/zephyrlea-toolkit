@@ -38,23 +38,36 @@
 
    后端要用第三方包时，写进 `python/requirements.txt` 并在注释里说明给哪个工具用；缺包的工具应抛 `RpcError` 给出补齐命令，而不是让整个应用起不来（参考 `python/tools/bpm_analyzer.py` 的 `bpm.capabilities`）。
 
-   `icon` 填 `src/renderer/icons.js` 里的图标名（如 `sparkles`、`monitor`、`file-text`），**不要用 emoji**。需要新图标时在 `ICONS` 里加一条，描边用 `currentColor`，会自动跟随深色/浅色主题与选中态：
+   `icon` 填 `src/renderer/icons.js` 里的图标名（如 `home`、`sliders`、`music`），**不要用 emoji**。需要新图标时在 `ICONS` 里加一条，描边用 `currentColor`，会自动跟随深色/浅色主题与选中态：
 
    ```js
    // src/renderer/icons.js
    ICONS['my-icon'] = [['path', { d: 'M4 12h16' }], ['circle', { cx: '12', cy: '12', r: '3' }]];
    ```
 
+   注册表启动时会校验：id 唯一、`kind` / `lifecycle` / `slot` 取值合法、工具同时声明 `html` + `python` 与 `icon`、内置页面有 `slot`、系统服务有 `python`，以及声明的文件真实存在；不合法会在启动日志里给出 WARN。
+
+## 工具页面规范（继承外壳基线）
+
+新工具和改动现有工具时按这套约定来，保证与外壳视觉、交互、代码结构一致：
+
+- **目录与引入顺序**：`tools/<id>/` 只放 `index.html`、`style.css`、`tool.js` 三个文件。样式按 `tool-base.css` → 共享控件样式（如 `ui/ui-select.css`）→ 自己的 `style.css` 引入；脚本按共享控件 → `tool-bridge.js` → `tool.js` 引入。
+- **标题归属**：页面名称与描述由外壳顶栏按注册表渲染，工具页内不要再写 `<h1>` / `.lead` 重复一遍（内置页的主页、设置按各自版式处理）。
+- **只消费令牌，不覆写基线**：颜色/圆角/间距全部用 `theme.css` 的 CSS 变量，不写死 hex / rgba；卡片、主按钮、输入框等直接继承 `tool-base.css` 的公共基线，`style.css` 只写本页专属布局与控件（如 BPM 页的导入区、播放器、读数区），不要重定义 `.card`、`button.primary` 这类公共类。
+- **交互走外壳能力**：后端调用用 `ToolBridge.call()`，导航/设置/文件对话框/剪贴板用 `ToolBridge.shell()`，提示用 `ToolBridge.toast()`；不直接碰 Node、fs、原生对话框，也不自己读 `localStorage` 之外的状态。
+- **计算在后端**：页面只做 DOM 渲染，计数、换算、格式化全部在 Python 侧完成并返回成品字段。
+- **同步维护**：新增/删除工具时同步更新注册表、`scripts/selftest.js` 的样例方法、README 目录结构与借物表。
+
 ## 复用自绘控件
 
 原生 `<select>` / 滚动条在 Windows 上无法跟随主题，外壳已经把这两样自绘好了，页面直接复用：
 
-**下拉框**（`src/renderer/ui-select.js`，样式 `ui-select.css`）：
+**下拉框**（`src/renderer/ui/ui-select.js`，样式 `ui-select.css`）：
 
 ```html
-<link rel="stylesheet" href="../../src/renderer/ui-select.css" />
+<link rel="stylesheet" href="../../src/renderer/ui/ui-select.css" />
 <div class="ui-select" id="my-select"></div>
-<script src="../../src/renderer/ui-select.js"></script>
+<script src="../../src/renderer/ui/ui-select.js"></script>
 ```
 
 ```js
@@ -70,13 +83,13 @@ const select = window.UiSelect.create(document.getElementById('my-select'), {
 select.setValue('b'); // 静默设置，不触发 onChange
 ```
 
-**数字输入框的微调按钮**（`src/renderer/number-stepper.js`，样式在 `tool-base.css`）：
+**数字输入框的微调按钮**（`src/renderer/ui/number-stepper.js`，样式在 `tool-base.css`）：
 
 Chromium 的原生 spinner 没法换皮，`tool-base.css` 已把 `input[type="number"]` 的原生微调一律隐藏；
 页面只要引入脚本，所有 `input[type="number"]` 会自动在右侧包一层主题色的 ▲▼：
 
 ```html
-<script src="../../src/renderer/number-stepper.js"></script>
+<script src="../../src/renderer/ui/number-stepper.js"></script>
 ```
 
 ```html

@@ -25,7 +25,7 @@ start.bat safe --self-test       :: 透传额外参数给 electron
 ```bash
 npm install                     # 安装 Electron 31
 py -3.14 -m venv .venv          # 用 Python 3.14 建虚拟环境（也可用 3.13）
-pip install -r python/requirements.txt   # 装后端依赖（BPM 测试需要，其余工具只用标准库）
+pip install -r python/requirements.txt   # 装后端依赖（仅「BPM 测试」需要；系统服务只用标准库）
 npm run selftest                # 纯 Node 侧验证 stdio 协议（不开窗口）
 npm start                       # 启动应用
 ```
@@ -61,9 +61,10 @@ zephyrlea-toolkit/
 │   │                          #   debug-window 调试控制台、ipc 通道、
 │   │                          #   window-chrome 自绘标题栏的窗口控制
 │   ├── preload/preload.js     # contextBridge 暴露 window.toolkit
-│   └── renderer/              # 外壳 index.html / app.js / app.css、tool-base.css、
-│                              #   icons.js、tool-bridge.js、debug.*、pages/{home,settings}、
-│                              #   window-titlebar.js 标题栏按钮、ui-select.js/.css 自绘下拉
+│   └── renderer/              # 外壳 index.html / app.js / app.css、theme.css ★主题令牌唯一来源、
+│                              #   tool-base.css 公共基础与组件基线、icons.js、tool-bridge.js、
+│                              #   debug.*、pages/{home,settings}、window-titlebar.js 标题栏按钮、
+│                              #   ui/ 共享控件（ui-select.js/.css、number-stepper.js）
 ├── python/
 │   ├── __version__.py         # ★ 版本号唯一来源（改版本只改这里）
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座
@@ -71,8 +72,8 @@ zephyrlea-toolkit/
 │   ├── requirements.txt       # 后端依赖（BPM 测试需要：realtime-bpm-analyzer / numpy / soundfile）
 │   ├── system/settings_service.py   # 系统服务：setting.json 读写 + 运行时探测 + 文件访问
 │   ├── system/file_io.py            # ★ 公共文件模块：路径校验、原子写入（工具共用）
-│   └── tools/                 # 每个工具一个后端脚本
-├── tools/                     # 每个工具一个页面目录
+│   └── tools/                 # 工具后端脚本（当前：bpm_analyzer.py）
+├── tools/                     # 工具页面目录（每个工具一个子目录，当前：bpm-analyzer/）
 ├── data/setting.json          # 运行期配置（gitignore，首次写入自动创建）
 ├── logs/                      # 运行日志（gitignore）
 ├── docs/                      # 详细文档（见下节）

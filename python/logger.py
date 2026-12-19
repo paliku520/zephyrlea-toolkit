@@ -20,7 +20,7 @@
 3. **格式统一**
    ``[时:分:秒][来源][等级] 消息``，例如::
 
-       [11:19:10][py:text-stats][INFO] text-stats v0.1.0 就绪 pid=10308
+       [11:19:10][py:bpm-analyzer][INFO] bpm-analyzer v0.1.0 就绪 pid=10308
 
    日期由日志文件名承担，行内只保留时分秒；多行内容（traceback）续行缩进对齐。
 

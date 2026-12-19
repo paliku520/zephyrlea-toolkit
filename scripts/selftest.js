@@ -14,9 +14,7 @@ const { PythonBridge } = require('../src/main/python-bridge');
 
 const SAMPLE_CALLS = {
   system: ['settings.get', {}],
-  'hello-world': ['hello.greet', { name: 'selftest' }],
-  'system-info': ['sys.info', {}],
-  'text-stats': ['text.stats', { text: 'Hello 世界，这是一次自检。' }],
+  'bpm-analyzer': ['bpm.capabilities', {}],
 };
 
 function preview(value) {

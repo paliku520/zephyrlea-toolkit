@@ -1,64 +1,6 @@
-:root {
-  --bg: #0f1115;
-  --bg-elev: #161a21;
-  --bg-elev-2: #1c222c;
-  --bg-hover: #232b39;
+@import url("theme.css");
 
-  /*
-   * 线条分三级：--border 常规分隔、--border-strong 结构主干（侧栏/顶栏边缘）、
-   * --line-hi 贴在面板顶部的一像素内高光 —— 深色底上靠它把卡片的「边」立起来，
-   * 比单纯加粗描边更克制。
-   */
-  --border: #2e3745;
-  --border-soft: #232a35;
-  --border-strong: #3b4657;
-  --line-hi: rgba(255, 255, 255, 0.06);
-
-  --text: #e6eaf0;
-  --text-dim: #8b95a5;
-  --text-faint: #5d6675;
-  --accent: #4a9eff;
-  --accent-soft: rgba(74, 158, 255, 0.14);
-  /* accent 描边用低透明度版本，避免整块发亮 */
-  --accent-line: rgba(74, 158, 255, 0.42);
-
-  --shadow-card: 0 1px 2px rgba(4, 8, 14, 0.4), 0 10px 24px -14px rgba(4, 8, 14, 0.8);
-  --shadow-lift: 0 2px 6px rgba(4, 8, 14, 0.45), 0 18px 36px -16px rgba(4, 8, 14, 0.85);
-
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --dur-fast: 140ms;
-  --dur: 220ms;
-  --dur-slow: 380ms;
-
-  --ok: #3fb950;
-  --warn: #d29922;
-  --err: #f85149;
-  --sidebar-w: 248px;
-}
-
-/* 浅色主题：只换变量，布局与组件样式完全复用 */
-[data-theme="light"] {
-  --bg: #f4f5f7;
-  --bg-elev: #ffffff;
-  --bg-elev-2: #eff2f6;
-  --bg-hover: #e6ebf3;
-  --border: #d3dae4;
-  --border-soft: #e6ebf2;
-  --border-strong: #c2cad7;
-  --line-hi: rgba(255, 255, 255, 0.9);
-  --text: #1c2330;
-  --text-dim: #5c6675;
-  --text-faint: #8b94a4;
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.1);
-  --accent-line: rgba(37, 99, 235, 0.38);
-  --shadow-card: 0 1px 2px rgba(23, 33, 48, 0.06), 0 8px 20px -14px rgba(23, 33, 48, 0.28);
-  --shadow-lift: 0 2px 6px rgba(23, 33, 48, 0.08), 0 16px 30px -14px rgba(23, 33, 48, 0.3);
-  --ok: #1a7f37;
-  --warn: #9a6700;
-  --err: #cf222e;
-}
+/* 外壳布局：颜色与动效令牌统一来自 theme.css，本文件只写结构与组件 */
 
 * {
   box-sizing: border-box;

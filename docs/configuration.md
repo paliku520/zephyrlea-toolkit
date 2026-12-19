@@ -51,7 +51,7 @@
 | 标题栏 | 窗口 `frame: false`，单行 40px：左边页面标题 + 描述（`标题 · 描述`），右边自绘三枚系统按钮 + 打开调试控制台 | `src/main/window-chrome.js` + `src/renderer/window-titlebar.js` |
 | 置顶图钉 | 只出现在调试控制台，切换窗口置顶（`normal` 级别），置顶时整枚按钮高亮 | `src/main/window-chrome.js` + `debug.html` |
 | 滚动条 | 轨道透明，滑块常驻半透明；滚动时加亮加宽，停下 0.9s 后淡回 | `app.css` / `tool-base.css` / `debug.css` |
-| 下拉框 | 按钮 + 绝对定位弹层，支持方向键、Enter、Esc、点击外部关闭，空间不足时向上翻转 | `src/renderer/ui-select.js` / `.css` |
+| 下拉框 | 按钮 + 绝对定位弹层，支持方向键、Enter、Esc、点击外部关闭，空间不足时向上翻转 | `src/renderer/ui/ui-select.js` / `.css` |
 
 几点行为说明：
 
@@ -107,9 +107,9 @@
 
 ```
 [11:14:00][main][INFO] 启动 ZephyrLea Toolkit v0.1.0 · Electron 31.7.7 · Node 20.18.0 · win32/x64
-[11:14:01][bridge:hello-world][INFO] 启动 Python 进程: ...\.venv\Scripts\python.exe ...\hello_world.py
-[11:14:01][py:hello-world][INFO] hello-world v0.1.0 就绪 pid=20396 python=3.14.7
-[11:14:02][bridge:hello-world][WARN] 进程退出 code=null signal=SIGTERM
+[11:14:01][bridge:bpm-analyzer][INFO] 启动 Python 进程: ...\.venv\Scripts\python.exe ...\bpm_analyzer.py
+[11:14:01][py:bpm-analyzer][INFO] bpm-analyzer v0.1.0 就绪 pid=20396 python=3.14.7
+[11:14:02][bridge:bpm-analyzer][WARN] 进程退出 code=null signal=SIGTERM
 ```
 
 | 来源 | 含义 |

@@ -206,12 +206,13 @@ function bootstrap() {
   if (isSelfTest) {
     win.webContents.once('did-finish-load', async () => {
       try {
-        const result = await manager.invoke('hello-world', 'hello.greet', { name: 'self-test' });
         const config = await settings.get();
-        log.info(`自检通过: ${result && result.message}`);
+        const caps = await manager.invoke('bpm-analyzer', 'bpm.capabilities', {});
+        const deps = caps && caps.ready ? 'ready' : 'missing';
+        log.info(`自检通过: 系统服务设置读写正常，bpm-analyzer 响应正常（deps=${deps}）`);
         log.info(`设置服务就绪: ${config.path}（exists=${config.exists}）`);
-        console.log('[self-test] python ok:', result && result.message);
         console.log('[self-test] settings:', config.path, 'exists=' + config.exists);
+        console.log('[self-test] bpm.capabilities:', JSON.stringify(caps));
         console.log('[self-test] PASS');
         beginShutdown();
         manager.killAllSync();

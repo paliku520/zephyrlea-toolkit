@@ -1,49 +1,6 @@
-:root {
-  --bg: #0f1115;
-  --bg-elev: #161a21;
-  --bg-elev-2: #1c222c;
-  --bg-hover: #232b39;
+@import url("theme.css");
 
-  /* 与主界面同一套线条三级 + 动效令牌，两套窗口的观感保持一致 */
-  --border: #2e3745;
-  --border-soft: #232a35;
-  --border-strong: #3b4657;
-  --line-hi: rgba(255, 255, 255, 0.06);
-
-  --text: #e6eaf0;
-  --text-dim: #8b95a5;
-  --text-faint: #5d6675;
-  --accent: #4a9eff;
-  --accent-soft: rgba(74, 158, 255, 0.14);
-  --accent-line: rgba(74, 158, 255, 0.42);
-  --ok: #3fb950;
-  --warn: #d29922;
-  --err: #f85149;
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --dur-fast: 140ms;
-  --dur: 220ms;
-  --mono: "Cascadia Code", "Consolas", "Microsoft YaHei Mono", monospace;
-}
-
-[data-theme="light"] {
-  --bg: #f4f5f7;
-  --bg-elev: #ffffff;
-  --bg-elev-2: #eff2f6;
-  --bg-hover: #e6ebf3;
-  --border: #d3dae4;
-  --border-soft: #e6ebf2;
-  --border-strong: #c2cad7;
-  --line-hi: rgba(255, 255, 255, 0.9);
-  --text: #1c2330;
-  --text-dim: #5c6675;
-  --text-faint: #8b94a4;
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.1);
-  --accent-line: rgba(37, 99, 235, 0.38);
-  --ok: #1a7f37;
-  --warn: #9a6700;
-  --err: #cf222e;
-}
+/* 调试控制台：与主界面共用 theme.css 的同一套令牌 */
 
 * {
   box-sizing: border-box;

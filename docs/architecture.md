@@ -8,7 +8,7 @@
 
 ```
 工具页面 (iframe)
-  │ ToolBridge.call('text.stats', {...})  →  postMessage
+  │ ToolBridge.call('bpm.capabilities', {...})  →  postMessage
 外壳 app.js
   │ window.toolkit.invoke(toolId, method, params)  →  ipcRenderer.invoke
 主进程 ipc.js → ToolManager → PythonBridge
@@ -38,14 +38,14 @@ Python 工具进程 → 计算 → 结果写 stdout → 原路返回，前端只
 请求（主进程 → Python，写 stdin）：
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"text.stats","params":{"text":"..."}}
+{"jsonrpc":"2.0","id":1,"method":"bpm.capabilities","params":{}}
 ```
 
 响应（Python → 主进程，写 stdout）：
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"summary":[...]}}
-{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"text 必须是字符串"}}
+{"jsonrpc":"2.0","id":1,"result":{"decoder":"soundfile","ready":true,"hint":null}}
+{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"path 必须是非空字符串"}}
 ```
 
 - **stdout 只允许协议 JSON**，日志一律 `print(..., file=sys.stderr)`。

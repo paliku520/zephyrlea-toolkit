@@ -1,0 +1,73 @@
+/*
+ * 全局主题令牌（深色默认 + 浅色覆盖）—— 整个应用的唯一来源。
+ * 外壳 app.css、调试控制台 debug.css、页面与工具共用的 tool-base.css 都引用本文件；
+ * 页面与工具只消费变量，不硬编码颜色。
+ */
+
+:root {
+  --bg: #0f1115;
+  --bg-elev: #161a21;
+  --bg-elev-2: #1c222c;
+  --bg-hover: #232b39;
+
+  /* 线条三级：常规分隔 / 结构主干 / 面板顶部 1px 内高光 */
+  --border: #2e3745;
+  --border-soft: #232a35;
+  --border-strong: #3b4657;
+  --line-hi: rgba(255, 255, 255, 0.06);
+
+  --text: #e6eaf0;
+  --text-dim: #8b95a5;
+  --text-faint: #5d6675;
+  --accent: #4a9eff;
+  --accent-soft: rgba(74, 158, 255, 0.14);
+  --accent-line: rgba(74, 158, 255, 0.42);
+
+  --code-bg: #10141a;
+  --code-fg: #cfe4ff;
+
+  --ok: #3fb950;
+  --warn: #d29922;
+  --err: #f85149;
+
+  --shadow-card: 0 1px 2px rgba(4, 8, 14, 0.4), 0 10px 24px -14px rgba(4, 8, 14, 0.8);
+  --shadow-lift: 0 2px 6px rgba(4, 8, 14, 0.45), 0 18px 36px -16px rgba(4, 8, 14, 0.85);
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 380ms;
+
+  --mono: "Cascadia Code", "Consolas", "Microsoft YaHei Mono", monospace;
+  --sidebar-w: 248px;
+}
+
+[data-theme="light"] {
+  --bg: #f4f5f7;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #eff2f6;
+  --bg-hover: #e6ebf3;
+
+  --border: #d3dae4;
+  --border-soft: #e6ebf2;
+  --border-strong: #c2cad7;
+  --line-hi: rgba(255, 255, 255, 0.9);
+
+  --text: #1c2330;
+  --text-dim: #5c6675;
+  --text-faint: #8b94a4;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-line: rgba(37, 99, 235, 0.38);
+
+  --code-bg: #f3f5f9;
+  --code-fg: #10437e;
+
+  --ok: #1a7f37;
+  --warn: #9a6700;
+  --err: #cf222e;
+
+  --shadow-card: 0 1px 2px rgba(23, 33, 48, 0.06), 0 8px 20px -14px rgba(23, 33, 48, 0.28);
+  --shadow-lift: 0 2px 6px rgba(23, 33, 48, 0.08), 0 16px 30px -14px rgba(23, 33, 48, 0.3);
+}
