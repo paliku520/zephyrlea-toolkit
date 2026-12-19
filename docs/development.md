@@ -92,6 +92,19 @@ Chromium 的原生 spinner 没法换皮，`tool-base.css` 已把 `input[type="nu
 （滚动时打上，停止 900ms 后摘掉）。自己写独立页面时若没引 `tool-bridge.js`，可以照抄
 `window-titlebar.js` 里的那段监听。
 
+**Toast 提示框**（外壳统一渲染，页面不用引样式或容器）：
+
+```js
+window.ToolBridge.toast('success', '已保存', '设置已写入 data/setting.json');
+window.ToolBridge.toast({ type: 'error', title: '调用失败', message: e.message, duration: 6000 });
+```
+
+- 四种类型：`success` / `warning` / `error` / `info`（只写 `title` 不写 `message` 也行）；
+- 出现在窗口右下角堆叠，同屏最多 4 条；缺省 4 秒自动消失，底部细线随剩余时间缩短；
+  悬停或把焦点移到关闭按钮上会暂停计时；`duration: 0` 为常驻（不画倒计时）；
+- 实现见 `src/renderer/toast.css` / `toast.js`；外壳内部（如 `window-titlebar.js`）直接调
+  `window.Toast.success(...)`，页面侧一律走 `ToolBridge.toast()`（经 `app.toast` 白名单）。
+
 ## 页面可用的外壳能力
 
 页面除了 `ToolBridge.call()` 走 Python，还可以用 `ToolBridge.shell()` 调这些只读 / 导航能力（白名单之外一律拒绝）：
@@ -102,6 +115,7 @@ Chromium 的原生 spinner 没法换皮，`tool-base.css` 已把 `input[type="nu
 | `app.runtime` | Electron / Python / 应用版本等运行时信息 |
 | `app.status` | 当前各后端进程状态 |
 | `app.open` | 切到指定页面或工具（`{ id }`） |
+| `app.toast` | 在外壳右下角弹一条 Toast（通常直接用 `ToolBridge.toast()`） |
 | `app.settings.get` / `.set` / `.reset` | 设置读写（最终仍落到系统服务进程） |
 | `app.logs.stats` / `app.logs.clean` | 日志占用统计 / 清理历史日志（落到系统服务 `logs.stats` / `logs.clean`，保留当前会话日志） |
 | `app.restartAll` | 重启全部后端进程 |

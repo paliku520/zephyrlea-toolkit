@@ -83,8 +83,10 @@
         await debug.open();
         button.classList.add('is-active');
         setTimeout(() => button.classList.remove('is-active'), 1200);
+        if (window.Toast) window.Toast.info('调试控制台已打开', '按 Ctrl+Shift+D 可随时开关');
       } catch (error) {
         console.error('[shell] 打开调试控制台失败', error);
+        if (window.Toast) window.Toast.error('打开调试控制台失败', error && error.message);
       } finally {
         delete button.dataset.busy;
       }

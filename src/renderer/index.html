@@ -8,6 +8,7 @@
     />
     <title>ZephyrLea Toolkit</title>
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="toast.css" />
   </head>
   <body>
     <div class="app">
@@ -79,7 +80,11 @@
       </main>
     </div>
 
+    <!-- Toast 层：浮在 iframe 之上，由 toast.js 向里追加卡片 -->
+    <div class="toast-layer" id="toast-layer" role="region" aria-label="通知" aria-live="polite"></div>
+
     <script src="icons.js"></script>
+    <script src="toast.js"></script>
     <script src="window-titlebar.js"></script>
     <script src="app.js"></script>
   </body>

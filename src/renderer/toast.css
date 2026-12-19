@@ -1,0 +1,203 @@
+/*
+ * Toast 提示框：右下角堆叠卡片，底部倒计时细线。
+ * 只在外壳 index.html 引入 —— 工具页通过 ToolBridge.toast() 请求，外壳统一渲染，
+ * 这样提示永远贴窗口右下角、不被 iframe 边界裁切，切页也不会丢。
+ */
+
+.toast-layer {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  width: min(332px, calc(100vw - 36px));
+  pointer-events: none;
+}
+
+.toast {
+  /* 本地状态色：默认信息（accent）；成功 / 警告 / 错误由修饰类覆盖 */
+  --toast-color: var(--accent);
+  --toast-soft: var(--accent-soft);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 10px 13px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-elev-2);
+  box-shadow: var(--shadow-lift), inset 0 1px 0 var(--line-hi);
+  color: var(--text);
+  pointer-events: auto;
+  overflow: hidden;
+  animation: toast-in 280ms var(--ease-out) backwards;
+}
+
+.toast--success {
+  --toast-color: var(--ok);
+  --toast-soft: rgba(63, 185, 80, 0.16);
+}
+
+.toast--warning {
+  --toast-color: var(--warn);
+  --toast-soft: rgba(210, 153, 34, 0.16);
+}
+
+.toast--error {
+  --toast-color: var(--err);
+  --toast-soft: rgba(248, 81, 73, 0.16);
+}
+
+/* 退场：向右轻推 + 收一点，给下面的卡片让位 */
+.toast.is-leaving {
+  animation: toast-out 180ms var(--ease-out) forwards;
+}
+
+.toast-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--toast-soft);
+  color: var(--toast-color);
+}
+
+.toast-icon svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.toast-title:empty {
+  display: none;
+}
+
+.toast-message {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.toast-message:empty {
+  display: none;
+}
+
+.toast-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 1px -2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.toast-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.toast-close:active {
+  transform: scale(0.92);
+}
+
+.toast-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.toast-close svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+/* 底部倒计时细线：轨道 + 进度条（进度由 JS 每帧写 transform，悬停时停住） */
+.toast-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--border);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.toast-timer i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--toast-color);
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+
+/* 常驻提示（duration: 0）不画倒计时 */
+.toast.is-sticky .toast-timer {
+  display: none;
+}
+
+/* 悬停 / 聚焦时描边提一档，配合计时暂停给「正在阅读」的反馈 */
+.toast:hover {
+  border-color: var(--accent-line);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(14px) scale(0.98);
+  }
+}
+
+/* 减少动态效果：进出场立即完成；倒计时是 JS 驱动，不受影响 */
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast.is-leaving {
+    animation-duration: 0.01ms !important;
+  }
+}

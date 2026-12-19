@@ -170,6 +170,7 @@ els.btnDebug.addEventListener('click', async () => {
     els.debugFoot.textContent = '控制台已打开（Ctrl+Shift+D 可关闭）';
   } catch (error) {
     els.debugFoot.textContent = `打开失败：${error.message}`;
+    window.ToolBridge.toast('error', '打开调试控制台失败', error.message).catch(() => {});
   }
 });
 
@@ -217,9 +218,11 @@ els.btnRestart.addEventListener('click', async () => {
   try {
     const result = await window.ToolBridge.shell('app.restartAll');
     els.runtimeFoot.textContent = `已停止 ${(result.restarted || []).length} 个进程，下次调用会自动重启`;
+    window.ToolBridge.toast('info', '已停止全部后端', `共 ${(result.restarted || []).length} 个进程，下次调用时自动拉起`).catch(() => {});
     await loadRuntime();
   } catch (error) {
     els.runtimeFoot.textContent = `重启失败：${error.message}`;
+    window.ToolBridge.toast('error', '重启全部后端失败', error.message).catch(() => {});
   } finally {
     els.btnRestart.disabled = false;
   }
@@ -287,9 +290,15 @@ els.btnCleanLogs.addEventListener('click', async () => {
     els.logsFoot.textContent = failed
       ? `已清理 ${result.removed} 个文件（释放 ${result.freedText}），另有 ${failed} 个未能删除`
       : `已清理 ${result.removed} 个文件，释放 ${result.freedText}${kept}`;
+    if (failed) {
+      window.ToolBridge.toast('warning', '部分日志未能删除', `已清理 ${result.removed} 个文件，${failed} 个被占用或不可写`).catch(() => {});
+    } else {
+      window.ToolBridge.toast('success', '日志清理完成', `已清理 ${result.removed} 个历史文件，释放 ${result.freedText}`).catch(() => {});
+    }
     renderLogStats(result.stats);
   } catch (error) {
     els.logsFoot.textContent = `清理失败：${error.message}`;
+    window.ToolBridge.toast('error', '日志清理失败', error.message).catch(() => {});
     await loadLogs();
   }
 });
@@ -319,8 +328,10 @@ els.btnReset.addEventListener('click', async () => {
     render(result.data);
     renderConfigMeta(result);
     setSaveState(`已恢复默认 ${(result.savedAt || '').slice(11)}`, 'ok');
+    window.ToolBridge.toast('success', '已恢复默认设置', '外观、启动行为与运行时配置已重置').catch(() => {});
   } catch (error) {
     setSaveState(`恢复失败：${error.message}`, 'err');
+    window.ToolBridge.toast('error', '恢复默认失败', error.message).catch(() => {});
   }
 });
 

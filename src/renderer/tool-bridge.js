@@ -6,6 +6,7 @@
  * 页面只能通过这里访问外部能力：
  *   ToolBridge.call(method, params)    → 走 Python 后端（JSON-RPC）
  *   ToolBridge.shell(method, params)   → 走外壳白名单能力（工具列表、设置、导航等）
+ *   ToolBridge.toast(type|options, title?, message?) → 外壳右下角弹提示
  *
  * 主题由外壳下发，桥接层负责写到 <html data-theme>，页面 CSS 只需引用变量。
  */
@@ -136,6 +137,17 @@
     });
   }
 
+  /**
+   * 弹一条 Toast（实际画在外壳右下角，页面不需要自己的容器）。
+   *   ToolBridge.toast('success', '已保存', '设置已写入')
+   *   ToolBridge.toast({ type: 'error', title: '失败', message: '…', duration: 6000 })
+   * duration 缺省 4000ms，传 0 为常驻（不自动消失）。
+   */
+  function toast(input, title, message) {
+    const payload = typeof input === 'string' ? { type: input, title, message } : Object.assign({}, input || {});
+    return shell('app.toast', payload);
+  }
+
   function subscribe(set, handler) {
     if (typeof handler !== 'function') return () => {};
     set.add(handler);
@@ -146,6 +158,7 @@
     ready,
     call,
     shell,
+    toast,
     onNotification: (handler) => subscribe(notificationHandlers, handler),
     onStatus: (handler) => subscribe(statusHandlers, handler),
     onTheme: (handler) => subscribe(themeHandlers, handler),

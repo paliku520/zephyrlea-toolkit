@@ -205,6 +205,11 @@ const shellApi = {
   'app.tools': () => state.tools,
   'app.pages': () => state.pages,
   'app.runtime': () => window.toolkit.runtime(),
+  // 工具页请求的 Toast：统一在右下角外壳层渲染（ToolBridge.toast 即走这里）
+  'app.toast': (params) => {
+    const shown = window.Toast ? Boolean(window.Toast.show(params || {})) : false;
+    return { shown };
+  },
   'app.settings.get': () => window.toolkit.settings.get(),
   'app.settings.set': ({ patch }) => window.toolkit.settings.set(patch || {}),
   'app.settings.reset': () => window.toolkit.settings.reset(),
