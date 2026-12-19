@@ -57,9 +57,15 @@ def inspect_path(path: str, extensions: list[str] | None = None) -> dict:
     """
     target = pathlib.Path(str(path or "").strip().strip('"'))
     suffix = target.suffix.lower()
+    try:
+        # file:// URI：页面可直接塞给 <audio>/<img> 做预览，省得前端自己拼盘符
+        url = target.resolve().as_uri()
+    except (OSError, ValueError):
+        url = None
     info = {
         "ok": False,
         "path": str(target),
+        "url": url,
         "name": target.name,
         "dir": str(target.parent),
         "ext": suffix,

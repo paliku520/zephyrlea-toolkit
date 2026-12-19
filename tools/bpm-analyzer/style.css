@@ -25,6 +25,93 @@ body {
   font-weight: 600;
 }
 
+/* ---------------- 可折叠卡：音频与分析设置 ---------------- */
+
+.card-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.card-head h2 {
+  margin: 0;
+}
+
+/* 状态文字放标题栏里：卡片收起后依然能看到「计算中 / 分析完成」 */
+.card-stamp {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+.card-stamp.ok {
+  color: var(--ok);
+}
+
+.card-stamp.error {
+  color: var(--err);
+}
+
+.card-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.card-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.card-toggle:focus-visible {
+  outline: none;
+  color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.card-toggle svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(180deg);
+  transition: transform var(--dur) var(--ease-out);
+}
+
+/* 展开时箭头朝上（点了会收起），收起时朝下 */
+#setup-card.collapsed .card-toggle svg {
+  transform: none;
+}
+
+.setup-summary {
+  margin: 10px 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
 /* ---------------- 导入音频 ---------------- */
 
 /* 导入成功后折叠成一行摘要：文件名 + 大小 + 更换按钮 */
@@ -265,6 +352,146 @@ body {
   margin: 0;
   font-size: 13px;
   color: var(--text-dim);
+}
+
+/* ---------------- 预览播放器 ---------------- */
+
+.player {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.player-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--accent-line);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+
+.player-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 6px 16px -8px rgba(74, 158, 255, 0.9);
+}
+
+.player-btn:active {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+
+.player-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.player-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
+.player-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.player-btn .icon-pause {
+  display: none;
+}
+
+.player-btn.playing .icon-play {
+  display: none;
+}
+
+.player-btn.playing .icon-pause {
+  display: block;
+}
+
+/* 进度条：整行都是可点区域，轨道 4px，圆点跟着填充走 */
+.player-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.player-track:focus-visible .player-rail {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.player-rail {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  overflow: hidden;
+  transition: box-shadow var(--dur) var(--ease-out);
+}
+
+.player-rail i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.player-knob {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.player-track:hover .player-knob,
+.player-track.dragging .player-knob {
+  transform: translateY(-50%) scale(1.25);
+}
+
+.player-time {
+  flex: none;
+  min-width: 92px;
+  text-align: right;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.player-hint {
+  margin: 8px 0 0;
+}
+
+.player-hint.error {
+  color: var(--err);
 }
 
 .credit {

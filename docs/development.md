@@ -105,8 +105,8 @@ Chromium 的原生 spinner 没法换皮，`tool-base.css` 已把 `input[type="nu
 | `app.settings.get` / `.set` / `.reset` | 设置读写（最终仍落到系统服务进程） |
 | `app.restartAll` | 重启全部后端进程 |
 | `app.setDebug` / `app.openDebug` | 切换调试模式 / 打开调试控制台 |
-| `files.open` | 弹原生打开框 + 校验，返回 `{canceled}` 或已校验的文件信息（`ok` / `reason` / `sizeText` / `ext` …） |
-| `files.inspect` | 只校验一个已知路径（拖放拿到路径时用），返回结构同 `files.open` |
+| `files.open` | 弹原生打开框 + 校验，返回 `{canceled}` 或已校验的文件信息（`ok` / `reason` / `sizeText` / `ext` / `url` …） |
+| `files.inspect` | 只校验一个已知路径（拖放拿到路径时用），返回结构同 `files.open`；其中 `url` 是 `file://` 地址，可直接给 `<audio>` / `<img>` 做预览 |
 | `files.saveAs` | 弹原生保存框，只返回 `{canceled, path}`，不写文件 |
 | `files.write` | 真正写入 UTF-8 文本（原子写，父目录自动创建），返回 `{path, bytesText, overwrote}` |
 

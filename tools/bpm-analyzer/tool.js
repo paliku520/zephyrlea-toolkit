@@ -6,7 +6,11 @@ const AUDIO_EXTENSIONS = ['wav', 'flac', 'ogg', 'oga', 'opus', 'mp3', 'aiff', 'a
 const els = {
   capability: document.getElementById('capability'),
   capabilityText: document.getElementById('capability-text'),
-  importCard: document.getElementById('import-card'),
+  setupCard: document.getElementById('setup-card'),
+  setupHead: document.getElementById('setup-head'),
+  setupToggle: document.getElementById('setup-toggle'),
+  setupSummary: document.getElementById('setup-summary'),
+  setupBody: document.getElementById('setup-body'),
   importBody: document.getElementById('import-body'),
   importSummary: document.getElementById('import-summary'),
   importName: document.getElementById('import-name'),
@@ -33,6 +37,14 @@ const els = {
   noticeCard: document.getElementById('notice-card'),
   notice: document.getElementById('notice'),
   noticeSummary: document.getElementById('notice-summary'),
+  playerCard: document.getElementById('player-card'),
+  play: document.getElementById('play'),
+  track: document.getElementById('track'),
+  trackFill: document.getElementById('track-fill'),
+  trackKnob: document.getElementById('track-knob'),
+  time: document.getElementById('time'),
+  playerHint: document.getElementById('player-hint'),
+  audio: document.getElementById('audio'),
 };
 
 const state = {
@@ -40,6 +52,8 @@ const state = {
   ready: false,
   busy: false,
   result: null,
+  dragging: false,
+  file: null,
 };
 
 const engineSelect = window.UiSelect.create(document.getElementById('engine-host'), {
@@ -150,10 +164,45 @@ function renderNotice(data) {
   els.noticeCard.hidden = false;
 }
 
+/* ---------------- 可折叠卡：音频与分析设置收在同一张卡里 ---------------- */
+
+function limitLabel() {
+  const labels = { '240': '前 4 分钟', '120': '前 2 分钟', '60': '前 1 分钟', '3600': '整首' };
+  return labels[limitSelect.getValue()] || '';
+}
+
+/** 收起时显示的一行摘要：文件 · 引擎 · 节拍范围 · 最多分析。 */
+function updateSetupSummary() {
+  const parts = [];
+  if (state.file) {
+    parts.push(state.file.name);
+    if (state.file.sizeText) parts.push(state.file.sizeText);
+  } else {
+    parts.push('尚未选择音频');
+  }
+  parts.push(engineSelect.getValue(), `${els.tempoMin.value}–${els.tempoMax.value} BPM`, limitLabel());
+  const text = parts.filter(Boolean).join(' · ');
+  els.setupSummary.textContent = text;
+  els.setupSummary.title = text;
+}
+
+function setCollapsed(collapsed) {
+  els.setupCard.classList.toggle('collapsed', collapsed);
+  els.setupBody.hidden = collapsed;
+  els.setupSummary.hidden = !collapsed;
+  els.setupToggle.setAttribute('aria-expanded', String(!collapsed));
+  els.setupToggle.title = collapsed ? '展开' : '收起';
+  if (collapsed) updateSetupSummary();
+}
+
+function toggleSetup() {
+  setCollapsed(!els.setupCard.classList.contains('collapsed'));
+}
+
 /* ---------------- 文件：对话框与校验都走外壳的 files.* ---------------- */
 
-/** 导入成功后把导入卡折成一行摘要（文件名 + 大小 + 更换按钮）。 */
-function collapseImport(info) {
+/** 已导入时：隐藏拖放区，显示「文件名 + 大小 + 更换音频」一行。 */
+function showImportRow(info) {
   els.importName.textContent = info.path;
   els.importName.title = info.path;
   els.importSize.textContent = info.sizeText || '';
@@ -161,10 +210,95 @@ function collapseImport(info) {
   els.importBody.hidden = true;
 }
 
-/** 展开拖放区（首次进入、点「更换音频」、或文件不可用时）。 */
-function expandImport() {
+/** 未导入 / 文件不可用时：显示拖放区。 */
+function showImportPicker() {
   els.importSummary.hidden = true;
   els.importBody.hidden = false;
+}
+
+/* ---------------- 预览播放器（<audio> 直接播 file:// 地址） ---------------- */
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const mm = h > 0 ? String(m).padStart(2, '0') : String(m);
+  return `${h > 0 ? `${h}:` : ''}${mm}:${String(sec).padStart(2, '0')}`;
+}
+
+function setPlayerHint(text, tone) {
+  els.playerHint.textContent = text || '';
+  els.playerHint.classList.toggle('error', tone === 'error');
+}
+
+function paintProgress(ratio) {
+  const percent = Math.min(100, Math.max(0, ratio * 100));
+  els.trackFill.style.width = `${percent}%`;
+  els.trackKnob.style.left = `${percent}%`;
+  els.track.setAttribute('aria-valuenow', String(Math.round(percent)));
+}
+
+function paintTime(current, duration) {
+  els.time.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+}
+
+function refreshProgress() {
+  const duration = els.audio.duration;
+  const current = els.audio.currentTime || 0;
+  const ratio = Number.isFinite(duration) && duration > 0 ? current / duration : 0;
+  paintProgress(ratio);
+  paintTime(current, Number.isFinite(duration) ? duration : 0);
+}
+
+/** 把刚导入的文件装进播放器并显示预览卡（不自动播放）。 */
+function loadPreview(info) {
+  if (!info.url) {
+    els.playerCard.hidden = true;
+    return;
+  }
+  els.audio.pause();
+  els.audio.src = info.url;
+  els.audio.load();
+  els.play.classList.remove('playing');
+  els.play.setAttribute('aria-label', '播放');
+  els.play.title = '播放 / 暂停';
+  els.playerCard.hidden = false;
+  setPlayerHint('');
+  paintProgress(0);
+  paintTime(0, 0);
+}
+
+/** 文件不可用时收起预览并停掉声音。 */
+function clearPreview() {
+  els.audio.pause();
+  els.audio.removeAttribute('src');
+  els.audio.load();
+  els.play.classList.remove('playing');
+  els.playerCard.hidden = true;
+  setPlayerHint('');
+}
+
+function togglePlay() {
+  if (els.audio.paused) {
+    els.audio.play().catch((error) => setPlayerHint(`无法播放：${error.message}`, 'error'));
+  } else {
+    els.audio.pause();
+  }
+}
+
+/** 把指针位置换算成时间并跳转（进度条整行都是热区）。 */
+function seekFromPointer(clientX) {
+  const rect = els.track.getBoundingClientRect();
+  if (!rect.width) return;
+  const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  const duration = els.audio.duration;
+  paintProgress(ratio);
+  if (Number.isFinite(duration) && duration > 0) {
+    els.audio.currentTime = ratio * duration;
+    paintTime(els.audio.currentTime, duration);
+  }
 }
 
 function applyFile(info) {
@@ -172,8 +306,11 @@ function applyFile(info) {
 
   if (info.ok === false) {
     state.path = null;
+    state.file = null;
     resetResult();
-    expandImport();
+    clearPreview();
+    showImportPicker();
+    setCollapsed(false);
     els.picked.textContent = info.reason || '这个文件用不了';
     setStamp(info.reason || '文件不可用', 'error');
     setBusy(false);
@@ -181,12 +318,16 @@ function applyFile(info) {
   }
 
   state.path = info.path;
+  state.file = { name: info.name || info.path, sizeText: info.sizeText || '' };
   els.picked.textContent = `${info.path}（${info.sizeText}）`;
   els.picked.title = info.path;
-  collapseImport(info);
+  showImportRow(info);
+  setCollapsed(false);
   resetResult();
+  loadPreview(info);
   setBusy(false);
-  analyse();
+  // 导入后只准备预览，等用户点「分析」再开始计算
+  setStamp('已导入，点击「分析」开始');
 }
 
 async function openFile() {
@@ -236,6 +377,8 @@ async function analyse() {
   resetResult();
   setBusy(true);
   setStamp('解码并计算中…');
+  // 开始计算就把设置卡收起，只留标题与一行摘要，读数出来时页面更干净
+  setCollapsed(true);
 
   try {
     const data = await window.ToolBridge.call('bpm.analyze', {
@@ -324,11 +467,92 @@ els.pick.addEventListener('click', openFile);
 els.analyse.addEventListener('click', analyse);
 els.export.addEventListener('click', exportJson);
 
-// 「更换音频」：先展开拖放区（取消对话框时保持展开，方便直接拖文件），再弹打开框
-els.change.addEventListener('click', () => {
-  expandImport();
-  openFile();
+/* ---------------- 播放器事件 ---------------- */
+
+els.play.addEventListener('click', togglePlay);
+
+els.audio.addEventListener('loadedmetadata', () => {
+  refreshProgress();
+  if (!Number.isFinite(els.audio.duration)) setPlayerHint('这个格式无法在页内预览，但仍可以分析。');
 });
+
+els.audio.addEventListener('timeupdate', () => {
+  if (!state.dragging) refreshProgress();
+});
+
+els.audio.addEventListener('play', () => {
+  els.play.classList.add('playing');
+  els.play.setAttribute('aria-label', '暂停');
+});
+
+els.audio.addEventListener('pause', () => {
+  els.play.classList.remove('playing');
+  els.play.setAttribute('aria-label', '播放');
+});
+
+els.audio.addEventListener('ended', () => {
+  els.play.classList.remove('playing');
+  els.play.setAttribute('aria-label', '播放');
+  refreshProgress();
+});
+
+els.audio.addEventListener('error', () => {
+  if (!els.audio.getAttribute('src')) return;
+  els.play.classList.remove('playing');
+  setPlayerHint('这个格式无法在页内预览（解码失败），但仍可以分析。', 'error');
+});
+
+els.track.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0) return;
+  state.dragging = true;
+  els.track.classList.add('dragging');
+  try {
+    els.track.setPointerCapture(event.pointerId);
+  } catch {
+    /* 合成事件没有活跃指针，忽略即可，拖动逻辑不依赖捕获 */
+  }
+  seekFromPointer(event.clientX);
+});
+
+els.track.addEventListener('pointermove', (event) => {
+  if (!state.dragging) return;
+  seekFromPointer(event.clientX);
+});
+
+for (const type of ['pointerup', 'pointercancel']) {
+  els.track.addEventListener(type, (event) => {
+    if (!state.dragging) return;
+    state.dragging = false;
+    els.track.classList.remove('dragging');
+    try {
+      if (els.track.hasPointerCapture(event.pointerId)) els.track.releasePointerCapture(event.pointerId);
+    } catch {
+      /* 同上 */
+    }
+    refreshProgress();
+  });
+}
+
+els.track.addEventListener('keydown', (event) => {
+  const duration = els.audio.duration;
+  if (!Number.isFinite(duration) || duration <= 0) return;
+  const step = event.shiftKey ? 15 : 5;
+  let next = null;
+  if (event.key === 'ArrowLeft') next = els.audio.currentTime - step;
+  else if (event.key === 'ArrowRight') next = els.audio.currentTime + step;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = duration;
+  if (next === null) return;
+  event.preventDefault();
+  els.audio.currentTime = Math.min(duration, Math.max(0, next));
+  refreshProgress();
+});
+
+// 「更换音频」：直接弹打开框；取消就保持原文件不变
+els.change.addEventListener('click', openFile);
+
+// 点标题栏任意位置（含右侧箭头）展开 / 收起设置卡
+els.setupHead.addEventListener('click', toggleSetup);
 
 for (const el of [els.tempoMin, els.tempoMax]) {
   el.addEventListener('change', () => {
@@ -337,19 +561,19 @@ for (const el of [els.tempoMin, els.tempoMax]) {
 }
 
 // 拖放挂在整张导入卡上：折叠成一行摘要后照样能直接拖文件进来
-els.importCard.addEventListener('dragover', (event) => {
+els.setupCard.addEventListener('dragover', (event) => {
   event.preventDefault();
-  els.importCard.classList.add('drag');
+  els.setupCard.classList.add('drag');
 });
 
-els.importCard.addEventListener('dragleave', (event) => {
-  if (event.relatedTarget && els.importCard.contains(event.relatedTarget)) return;
-  els.importCard.classList.remove('drag');
+els.setupCard.addEventListener('dragleave', (event) => {
+  if (event.relatedTarget && els.setupCard.contains(event.relatedTarget)) return;
+  els.setupCard.classList.remove('drag');
 });
 
-els.importCard.addEventListener('drop', (event) => {
+els.setupCard.addEventListener('drop', (event) => {
   event.preventDefault();
-  els.importCard.classList.remove('drag');
+  els.setupCard.classList.remove('drag');
   const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
   acceptDropped(file);
 });
