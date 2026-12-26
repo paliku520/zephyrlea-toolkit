@@ -149,6 +149,17 @@ function registerIpc({ manager, settings, getWindow, devMode, isDebugEnabled, se
     });
   });
 
+  // 启动门控：等常驻系统服务握手就绪；失败时加载页展示原因并可重试
+  ipcMain.handle('toolkit:backend-ready', async () => {
+    try {
+      const bridge = await manager.ensureReady('system');
+      return ok({ ready: true, pid: bridge.pid });
+    } catch (error) {
+      log.warn(`系统服务启动失败: ${error.message || error}`);
+      return fail(error);
+    }
+  });
+
   ipcMain.handle('toolkit:invoke', async (_event, payload) => {
     const { toolId, method, params } = payload || {};
     if (!getEntry(toolId)) {

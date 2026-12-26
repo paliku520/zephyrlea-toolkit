@@ -217,6 +217,32 @@ class ToolManager extends EventEmitter {
     return bridge;
   }
 
+  /**
+   * 启动并等待某个条目就绪（启动门控用，通常传常驻的 system）。
+   *
+   * 幂等：已 ready 立即返回；正在启动则复用同一次握手；
+   * 上次失败 / 已退出的残留进程先清掉再重新拉起，供加载页「重试」使用。
+   */
+  async ensureReady(toolId) {
+    const existing = this.bridges.get(toolId);
+    if (existing && (existing.state === 'failed' || existing.state === 'stopped')) {
+      // 握手超时 / 启动失败时子进程可能还活着，先整棵树收掉，避免重试叠出双进程
+      try {
+        existing.killSync();
+      } catch {
+        /* 进程可能已经不在 */
+      }
+      this.bridges.delete(toolId);
+      this.lastUsed.delete(toolId);
+    }
+
+    const bridge = await this.getBridge(toolId);
+    if (bridge.state !== 'ready') {
+      throw new RpcError(`服务 ${toolId} 尚未就绪（state=${bridge.state}）`, 'ENOTREADY');
+    }
+    return bridge;
+  }
+
   /** 统一调用入口：保证进程已就绪后再发请求。 */
   async invoke(toolId, method, params = {}) {
     if (typeof method !== 'string' || !method) {

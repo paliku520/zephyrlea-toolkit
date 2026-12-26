@@ -23,7 +23,14 @@ function subscribe(channel, callback) {
   return () => ipcRenderer.removeListener(channel, listener);
 }
 
+/** 启动期主题：主进程按设置算好经 additionalArguments 传入，加载页不等设置接口就能用对颜色 */
+const themeArg = process.argv.find((arg) => arg.startsWith('--zephyr-theme='));
+const initialTheme = themeArg && themeArg.slice('--zephyr-theme='.length) === 'light' ? 'light' : 'dark';
+
 contextBridge.exposeInMainWorld('toolkit', {
+  /** 启动期主题（'dark' | 'light'），供首屏加载页使用 */
+  initialTheme,
+
   /**
    * 自绘标题栏：窗口控制（始终作用于发起调用的那个窗口）。
    * 渲染层拿不到 BrowserWindow，只能操作自己所在的窗口。
@@ -40,6 +47,9 @@ contextBridge.exposeInMainWorld('toolkit', {
 
   /** 注册表：{ tools, pages, routes } */
   registry: () => unwrap('toolkit:registry'),
+
+  /** 启动门控：等待常驻系统服务（system）握手就绪，失败时 reject 出原因 */
+  backendReady: () => unwrap('toolkit:backend-ready'),
 
   /** 工具列表（等价于 registry().tools） */
   listTools: () => unwrap('toolkit:registry').then((data) => data.tools),

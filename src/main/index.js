@@ -97,13 +97,14 @@ function resolvedTheme(theme) {
 
 function createWindow() {
   const geom = boot.window;
+  const initialTheme = resolvedTheme(boot.theme);
   mainWindow = new BrowserWindow({
     width: geom.width,
     height: geom.height,
     ...(geom.x === undefined || geom.y === undefined ? {} : { x: geom.x, y: geom.y }),
     minWidth: 920,
     minHeight: 620,
-    backgroundColor: BACKGROUND[resolvedTheme(boot.theme)],
+    backgroundColor: BACKGROUND[initialTheme],
     icon: path.join(PROJECT_ROOT, 'assets', 'iron-origin.ico'),
     show: false,
     // 自绘标题栏：去掉系统边框，三枚按钮由渲染层绘制。
@@ -113,6 +114,8 @@ function createWindow() {
     title: `ZephyrLea Toolkit v${APP_VERSION}`,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
+      // 启动加载页首屏需要正确主题（此时还不能走设置接口，由主进程按设置算好传入）
+      additionalArguments: [`--zephyr-theme=${initialTheme}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -185,6 +188,12 @@ function bootstrap() {
   });
 
   const win = createWindow();
+
+  // 启动门控：窗口创建的同一时间预热常驻系统服务，渲染层加载页等同一个握手
+  // （失败由加载页展示原因并允许重试，这里只记日志，避免未处理的 Promise 拒绝）
+  manager.ensureReady('system').catch((error) => {
+    log.warn(`系统服务预热失败: ${error.message || error}`);
+  });
 
   // 调试模式开启时，启动后自动弹出一次控制台（关闭后本次会话不再自动弹）
   if (debugAllowed && !isSelfTest && !screenshotPath) {

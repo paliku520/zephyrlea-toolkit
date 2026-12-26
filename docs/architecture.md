@@ -16,6 +16,17 @@
 Python 工具进程 → 计算 → 结果写 stdout → 原路返回，前端只负责渲染
 ```
 
+## 启动与就绪门控
+
+主窗口打开后先显示窗口内的启动加载页（`src/renderer/index.html` 的 `.boot-screen`，样式在 `app.css`，品牌居中极简），后端就绪后才露出外壳：
+
+1. 主进程创建窗口后立刻预热常驻系统服务（`manager.ensureReady('system')`），同时经 `additionalArguments` 把首屏主题传给 preload（`window.toolkit.initialTheme`），`theme-boot.js` 在 body 绘制前设好 `data-theme`，加载页不等设置接口就能用对深浅色；
+2. 渲染层拿到注册表后调用 `window.toolkit.backendReady()`（IPC `toolkit:backend-ready`），等待 `system` 进程完成 `initialize` 握手；
+3. 就绪后才读设置、确定起始页并挂载外壳，加载页淡出后标记 `html[data-booted="1"]`；
+4. 启动失败（解释器缺失、握手超时等）时加载页停在错误态，展示原因与「重试」按钮；重试会先清掉残留进程再重新拉起。
+
+启动门控只等 `system` 服务；工具后端仍按需启动（见下方进程模型）。
+
 ## 页面保活与路由
 
 - 外壳为每个访问过的路由**懒创建一个 iframe**；切换页面时只隐藏当前 iframe、显示目标 iframe，不重新加载，所以工具页的分析结果、表单与预览进度在切页后仍然保留。

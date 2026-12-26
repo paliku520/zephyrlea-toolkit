@@ -411,30 +411,120 @@ function subscribeSettings() {
   });
 }
 
+/* ---------------- 启动加载页 ---------------- */
+
+const bootUi = {
+  root: document.getElementById('boot-screen'),
+  version: document.getElementById('boot-version'),
+  progress: document.getElementById('boot-progress'),
+  status: document.getElementById('boot-status'),
+  detail: document.getElementById('boot-detail'),
+  retry: document.getElementById('boot-retry'),
+  retryAction: null,
+};
+
+/** 切加载页状态：loading 转圈等后端；error 展示原因与重试按钮。 */
+function setBootState(state, text, detail) {
+  if (!bootUi.root) return;
+  bootUi.root.dataset.bootState = state;
+  if (bootUi.status) bootUi.status.textContent = text;
+  if (bootUi.detail) {
+    bootUi.detail.textContent = detail || '';
+    bootUi.detail.hidden = !detail;
+  }
+  if (bootUi.progress) bootUi.progress.hidden = state === 'error';
+  if (bootUi.retry) {
+    bootUi.retry.hidden = state !== 'error';
+    bootUi.retry.disabled = false;
+  }
+}
+
+if (bootUi.retry) {
+  bootUi.retry.addEventListener('click', () => {
+    if (bootUi.retryAction) bootUi.retryAction();
+  });
+}
+
+/**
+ * 启动门控：等主进程把常驻系统服务握手起来。
+ * 失败就停在加载页展示原因，点「重试」重新发起，成功后才 resolve。
+ */
+function waitForBackend() {
+  return new Promise((resolve) => {
+    const attempt = async () => {
+      setBootState('loading', '正在启动系统服务…');
+      if (bootUi.retry) bootUi.retry.disabled = true;
+      try {
+        await window.toolkit.backendReady();
+        bootUi.retryAction = null;
+        setBootState('loading', '系统服务已就绪，正在进入…');
+        resolve(true);
+      } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        setBootState('error', '系统服务启动失败', message);
+        bootUi.retryAction = attempt;
+      }
+    };
+    attempt();
+  });
+}
+
+/** 淡出加载页露出外壳；淡出结束（含禁用动效的兜底）后 resolve。 */
+function dismissBootScreen() {
+  return new Promise((resolve) => {
+    const root = bootUi.root;
+    if (!root) {
+      resolve();
+      return;
+    }
+    let settled = false;
+    const onEnd = (event) => {
+      if (event.target === root && event.propertyName === 'opacity') finish();
+    };
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(fallback);
+      root.removeEventListener('transitionend', onEnd);
+      root.hidden = true;
+      resolve();
+    };
+    const fallback = setTimeout(finish, 520);
+    root.addEventListener('transitionend', onEnd);
+    root.classList.add('is-done');
+  });
+}
+
 /* ---------------- 启动 ---------------- */
 
 async function boot() {
   if (!window.toolkit) {
-    showPlaceholder('预加载脚本未注入，检查 webPreferences.preload');
+    setBootState('error', '预加载脚本未注入', '检查 webPreferences.preload');
     return;
   }
 
+  let registry;
   try {
-    const registry = await window.toolkit.registry();
-    state.tools = registry.tools || [];
-    state.pages = registry.pages || [];
-    state.routes = registry.routes || {};
-    state.version = registry.version || '';
+    registry = await window.toolkit.registry();
   } catch (error) {
-    showPlaceholder(`读取注册表失败：${error.message}`);
+    setBootState('error', '读取注册表失败', error && error.message ? error.message : String(error));
     return;
   }
+
+  state.tools = registry.tools || [];
+  state.pages = registry.pages || [];
+  state.routes = registry.routes || {};
+  state.version = registry.version || '';
 
   if (state.version) {
     document.title = `ZephyrLea Toolkit v${state.version}`;
     const brandVersion = document.getElementById('brand-version');
     if (brandVersion) brandVersion.textContent = `v${state.version}`;
+    if (bootUi.version) bootUi.version.textContent = `v${state.version}`;
   }
+
+  // 启动门控：等系统服务握手就绪后再读设置 / 渲染路由（主进程创建窗口时已同步预热）
+  await waitForBackend();
 
   // 侧栏入场的交错动画只在首次渲染时播一次：之后（如切换调试模式）重绘菜单不再重播
   document.documentElement.classList.add('shell-enter');
@@ -443,6 +533,7 @@ async function boot() {
   renderNav();
 
   if (!Object.keys(state.routes).length) {
+    await dismissBootScreen();
     showPlaceholder('注册表为空，在 src/main/registry.js 中追加条目');
     return;
   }
@@ -482,7 +573,9 @@ async function boot() {
   }
   if (startId) selectPage(startId);
 
-  // 供自动化（截图/冒烟）判断"启动流程已结束，路由已确定"
+  // 首页已挂上且后端就绪：淡出加载页露出外壳，之后才算启动结束
+  // （供自动化（截图/冒烟）判断"启动流程已结束，路由已确定"）
+  await dismissBootScreen();
   document.documentElement.dataset.debug = String(state.debug);
   document.documentElement.dataset.booted = '1';
 }

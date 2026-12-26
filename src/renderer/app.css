@@ -503,6 +503,175 @@ body {
   display: grid;
 }
 
+/* ---------------- 启动加载页（主窗口内覆盖层，品牌居中极简） ----------------
+ * 静态写在 index.html 里，首帧就可见；颜色全部消费 theme.css 令牌。
+ * 就绪后挂 .is-done 淡出露出外壳；失败时切到 data-boot-state="error" 显示原因与重试。
+ */
+
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  /* 覆盖层盖住了自绘标题栏，空白处仍可拖动窗口（按钮单独 no-drag） */
+  -webkit-app-region: drag;
+  user-select: none;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+.boot-screen.is-done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-screen[hidden] {
+  display: none;
+}
+
+.boot-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(360px, calc(100vw - 48px));
+  text-align: center;
+}
+
+.boot-mark {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: var(--bg-elev-2);
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--border-strong);
+  -webkit-user-drag: none;
+}
+
+.boot-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.boot-brand strong {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.boot-version {
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  color: var(--text-faint);
+}
+
+/* 细进度条：不确定进度，滑块来回扫过；出错时收起 */
+.boot-progress {
+  position: relative;
+  width: 168px;
+  height: 2px;
+  margin-top: 12px;
+  border-radius: 2px;
+  background: var(--bg-elev-2);
+  overflow: hidden;
+}
+
+.boot-progress[hidden] {
+  display: none;
+}
+
+.boot-progress i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: boot-scan 1.25s var(--ease-out) infinite;
+}
+
+@keyframes boot-scan {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+
+.boot-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.boot-screen[data-boot-state="error"] .boot-status {
+  color: var(--err);
+}
+
+.boot-detail {
+  margin: 0;
+  max-width: 100%;
+  max-height: 96px;
+  overflow-y: auto;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-faint);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.boot-detail[hidden] {
+  display: none;
+}
+
+/* 重试按钮：沿用基线主按钮的视觉语言（静音强调色底 + 6px 圆角） */
+.boot-retry {
+  margin-top: 8px;
+  padding: 7px 18px;
+  border: 1px solid var(--accent-line);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.boot-retry:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.boot-retry:active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.boot-retry:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.boot-retry:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.boot-retry[hidden] {
+  display: none;
+}
+
 /* ---------------- 滚动条（自绘） ---------------- */
 
 /*

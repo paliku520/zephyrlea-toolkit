@@ -86,8 +86,8 @@ zephyrlea-toolkit/
 │   │                          #   debug-window 调试控制台、ipc 通道、
 │   │                          #   window-chrome 自绘标题栏的窗口控制
 │   ├── preload/preload.js     # contextBridge 暴露 window.toolkit
-│   └── renderer/              # 外壳 index.html / app.js / app.css、theme.css ★主题令牌唯一来源、
-│                              #   tool-base.css 公共基础与组件基线、icons.js、tool-bridge.js、
+│   └── renderer/              # 外壳 index.html（含启动加载页）/ app.js / app.css、theme.css ★主题令牌唯一来源、
+│                              #   theme-boot.js 首屏主题、tool-base.css 公共基础与组件基线、icons.js、tool-bridge.js、
 │                              #   debug.*、pages/{home,settings}、window-titlebar.js 标题栏按钮、
 │                              #   ui/ 共享控件（ui-select.js/.css、number-stepper.js、confirm-dialog.js/.css、tooltip.js/.css）
 ├── python/

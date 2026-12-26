@@ -9,8 +9,25 @@
     <title>ZephyrLea Toolkit</title>
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="toast.css" />
+    <!-- 首屏主题在 body 绘制前设好，加载页不等设置接口也能用对深浅色 -->
+    <script src="theme-boot.js"></script>
   </head>
   <body>
+    <!-- 启动加载页：主窗口内覆盖层，等系统服务就绪并挂上首页后淡出；失败时展示原因并可重试 -->
+    <div class="boot-screen" id="boot-screen" data-boot-state="loading" role="status" aria-live="polite">
+      <div class="boot-card">
+        <img class="boot-mark" src="../../assets/iron-origin.jpg" alt="" draggable="false" />
+        <div class="boot-brand">
+          <strong>ZephyrLea Toolkit</strong>
+          <span class="boot-version" id="boot-version"></span>
+        </div>
+        <div class="boot-progress" id="boot-progress" aria-hidden="true"><i></i></div>
+        <p class="boot-status" id="boot-status">正在启动系统服务…</p>
+        <p class="boot-detail" id="boot-detail" hidden></p>
+        <button class="boot-retry" id="boot-retry" type="button" hidden>重试</button>
+      </div>
+    </div>
+
     <div class="app">
       <aside class="sidebar">
         <div class="brand">
