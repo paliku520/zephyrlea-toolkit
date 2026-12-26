@@ -15,6 +15,7 @@ const { PythonBridge } = require('../src/main/python-bridge');
 const SAMPLE_CALLS = {
   system: ['settings.get', {}],
   'bpm-analyzer': ['bpm.capabilities', {}],
+  'lrc-srt-editor': ['subtitle.empty', { format: 'lrc' }],
 };
 
 function preview(value) {

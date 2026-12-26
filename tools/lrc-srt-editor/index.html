@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:;"
+    />
+    <title>歌词字幕编辑</title>
+    <link rel="stylesheet" href="../../src/renderer/tool-base.css" />
+    <link rel="stylesheet" href="../../src/renderer/ui/ui-select.css" />
+    <link rel="stylesheet" href="../../src/renderer/ui/confirm-dialog.css" />
+    <link rel="stylesheet" href="../../src/renderer/ui/tooltip.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- ---------------- 文件与元数据 ---------------- -->
+    <div class="card" id="file-card">
+      <div class="card-head">
+        <h2>文件</h2>
+        <span class="stamp" id="file-stamp"></span>
+      </div>
+
+      <div id="empty-panel">
+        <div class="dropzone">
+          <button class="primary" id="open-file" type="button" data-action="open">打开 LRC / SRT 文件</button>
+          <button class="btn-ghost" id="new-lrc-empty" type="button" data-action="new-lrc">新建 LRC</button>
+          <button class="btn-ghost" id="new-srt-empty" type="button" data-action="new-srt">新建 SRT</button>
+          <span class="dropzone-hint">也可以把 .lrc / .srt 文件直接拖到这张卡片上</span>
+        </div>
+      </div>
+
+      <div id="doc-panel" hidden>
+        <div class="doc-bar">
+          <div class="doc-meta">
+            <span class="badge" id="format-badge">LRC</span>
+            <span class="doc-name" id="doc-name"></span>
+            <span class="doc-size" id="doc-size"></span>
+            <span class="dirty-dot" id="dirty-dot" hidden>未保存</span>
+            <span class="dirty-dot stale-chip" id="stale-chip" hidden>原文件已变化</span>
+          </div>
+          <div class="doc-actions">
+            <button
+              class="primary"
+              id="save"
+              type="button"
+              data-tip="保存到当前文件（Ctrl+S）&#10;新建、转换格式或原文件变化时会先弹出保存位置"
+            >
+              保存
+            </button>
+            <button class="btn-ghost" id="save-as" type="button">另存为</button>
+            <button class="btn-ghost" id="copy-all" type="button" data-tip="按当前格式生成文本并复制到剪贴板">
+              复制全文
+            </button>
+          </div>
+        </div>
+
+        <div class="doc-tools">
+          <button class="btn-ghost" id="open-another" type="button" data-action="open">打开文件…</button>
+          <button class="btn-ghost" id="new-lrc" type="button" data-action="new-lrc">新建 LRC</button>
+          <button class="btn-ghost" id="new-srt" type="button" data-action="new-srt">新建 SRT</button>
+          <span class="tool-sep" aria-hidden="true"></span>
+          <span class="tool-label">格式</span>
+          <div id="format-select"></div>
+          <button
+            class="field-help"
+            type="button"
+            data-tip="LRC 与 SRT 互转规则&#10;· LRC → SRT：结束时间按「下一条的起点」推算；最后一条默认 +5 秒（已载入音频时不超过音频结尾）&#10;· SRT → LRC：只保留开始时间，结束时间会被丢弃&#10;转换不会立刻覆盖原文件，保存时会让你选择新位置。"
+            aria-label="格式转换说明"
+          >
+            ?
+          </button>
+        </div>
+        <p class="doc-file-path" id="doc-path" hidden></p>
+
+        <div class="meta-panel" id="meta-panel" hidden>
+          <div class="meta-head">
+            <span class="section-label">LRC 元数据标签</span>
+            <span class="meta-hint">常用：ti 标题 · ar 歌手 · al 专辑 · by 制作者 · offset 偏移毫秒</span>
+            <button class="btn-ghost" id="meta-add" type="button">＋ 添加标签</button>
+          </div>
+          <div class="meta-rows" id="meta-rows"></div>
+        </div>
+      </div>
+
+      <div class="doc-foot">
+        <span class="doc-foot-hint">未保存的修改会自动暂存为本地草稿文件，重启后可恢复</span>
+        <button
+          class="btn-ghost danger"
+          id="discard"
+          type="button"
+          data-tip="常驻可用&#10;· 有未保存修改：已打开 / 已保存文档恢复到上次保存的内容；新建且未保存的文档关闭回未打开状态（操作前会确认）&#10;· 没有修改：从磁盘重新载入当前文件&#10;· 未打开文档：提示没有可丢弃的内容"
+        >
+          丢弃更改
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------------- 音频预览（可选） ---------------- -->
+    <div class="card" id="audio-card">
+      <div class="card-head">
+        <h2>音频预览（可选）</h2>
+        <span class="stamp" id="audio-stamp"></span>
+      </div>
+
+      <div class="dropzone compact" id="audio-drop">
+        <button class="btn-ghost" id="pick-audio" type="button">选择音频…</button>
+        <span class="dropzone-hint"
+          >载入后可点时间框旁的时钟按钮取当前播放时间；也可把音频文件拖到这张卡片上</span
+        >
+      </div>
+
+      <div id="player-wrap" hidden>
+        <div class="player">
+          <button class="player-btn" id="play" type="button" aria-label="播放" title="播放 / 暂停">
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5h3.2v13H8ZM12.8 5.5H16v13h-3.2Z" /></svg>
+          </button>
+          <div
+            class="player-track"
+            id="track"
+            role="slider"
+            tabindex="0"
+            aria-label="播放进度"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div class="player-rail"><i id="track-fill"></i></div>
+            <b class="player-knob" id="track-knob"></b>
+          </div>
+          <span class="player-time" id="time">0:00 / 0:00</span>
+        </div>
+        <div class="audio-bar">
+          <span class="audio-name" id="audio-name"></span>
+          <span class="audio-current" id="audio-current">当前 0:00.00</span>
+          <div class="audio-actions">
+            <button
+              class="btn-ghost"
+              id="add-at-time"
+              type="button"
+              data-tip="在当前播放位置插入一条新条目&#10;LRC 只填开始时间；SRT 结束时间默认 +3 秒"
+            >
+              ＋ 在当前时间新增条目
+            </button>
+            <button class="btn-ghost" id="change-audio" type="button">更换音频</button>
+          </div>
+        </div>
+        <p class="meta player-hint" id="player-hint"></p>
+      </div>
+      <audio id="audio" preload="metadata"></audio>
+    </div>
+
+    <!-- ---------------- 条目列表 ---------------- -->
+    <div class="card" id="cues-card">
+      <div class="card-head">
+        <h2>条目</h2>
+        <span class="stamp" id="cues-stamp">尚未打开文件</span>
+      </div>
+
+      <div id="no-doc">
+        <p class="meta no-doc-hint">打开一个 .lrc 或 .srt 文件，或新建空白文档开始编辑。</p>
+      </div>
+
+      <div id="cues-body" hidden>
+        <div class="cues-toolbar">
+          <button class="btn-ghost" id="add-cue" type="button" data-tip="在末尾新增一条（默认接在上一条之后 2 秒）&#10;已载入音频时，可点音频卡片的「在当前时间新增条目」">
+            ＋ 新增条目
+          </button>
+          <button
+            class="btn-ghost"
+            id="sort-cues"
+            type="button"
+            data-tip="按开始时间升序稳定排序&#10;时间相同的条目保持原有先后；无法识别时间的条目排到最后"
+          >
+            按时间排序
+          </button>
+          <span class="tool-sep" aria-hidden="true"></span>
+          <label class="tool-label" for="shift-ms">整体偏移</label>
+          <div class="offset-field">
+            <input type="number" id="shift-ms" min="-600000" max="600000" step="10" value="0" />
+          </div>
+          <span class="tool-label">ms</span>
+          <button
+            class="btn-ghost"
+            id="shift-apply"
+            type="button"
+            data-tip="正数整体延后，负数整体提前（毫秒）&#10;例：+500 让所有时间晚 0.5 秒；偏移后出现负数时间会拒绝执行"
+          >
+            应用偏移
+          </button>
+          <button
+            class="btn-ghost danger clear-cues"
+            id="clear-cues"
+            type="button"
+            data-tip="清除全部条目（保留 LRC 元数据标签）&#10;会先确认；清空后可点「丢弃更改」放弃本次操作"
+          >
+            清空条目
+          </button>
+        </div>
+
+        <div class="issues" id="issues" hidden>
+          <ul class="issue-list" id="issue-list"></ul>
+        </div>
+
+        <div class="cue-list" id="cue-list"></div>
+
+        <div class="empty-cues" id="empty-cues" hidden>
+          <p class="empty-title">还没有条目</p>
+          <p class="meta">
+            点上方「＋ 新增条目」开始；载入音频后，也可以边播放边用时钟按钮或「在当前时间新增条目」打轴。
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script src="../../src/renderer/ui/ui-select.js"></script>
+    <script src="../../src/renderer/ui/number-stepper.js"></script>
+    <script src="../../src/renderer/ui/confirm-dialog.js"></script>
+    <script src="../../src/renderer/ui/tooltip.js"></script>
+    <script src="../../src/renderer/tool-bridge.js"></script>
+    <script src="tool.js"></script>
+  </body>
+</html>

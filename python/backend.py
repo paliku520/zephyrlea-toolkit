@@ -23,6 +23,7 @@ import sys
 ENTRY_MODULES = {
     "system": "system.settings_service",
     "bpm-analyzer": "tools.bpm_analyzer",
+    "lrc-srt-editor": "tools.subtitle_editor",
 }
 
 

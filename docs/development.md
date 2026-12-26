@@ -54,12 +54,21 @@
 - **目录与引入顺序**：`tools/<id>/` 只放 `index.html`、`style.css`、`tool.js` 三个文件。样式按 `tool-base.css` → 共享控件样式（如 `ui/ui-select.css`）→ 自己的 `style.css` 引入；脚本按共享控件 → `tool-bridge.js` → `tool.js` 引入。
 - **标题归属**：页面名称与描述由外壳顶栏按注册表渲染，工具页内不要再写 `<h1>` / `.lead` 重复一遍（内置页的主页、设置按各自版式处理）。
 - **只消费令牌，不覆写基线**：颜色/圆角/间距全部用 `theme.css` 的 CSS 变量，不写死 hex / rgba；卡片、主按钮、输入框等直接继承 `tool-base.css` 的公共基线，`style.css` 只写本页专属布局与控件（如 BPM 页的导入区、播放器、读数区），不要重定义 `.card`、`button.primary` 这类公共类。
-- **交互走外壳能力**：后端调用用 `ToolBridge.call()`，导航/设置/文件对话框/剪贴板用 `ToolBridge.shell()`，提示用 `ToolBridge.toast()`；不直接碰 Node、fs、原生对话框，也不自己读 `localStorage` 之外的状态。
+- **交互走外壳能力**：后端调用用 `ToolBridge.call()`，导航/设置/文件对话框/剪贴板用 `ToolBridge.shell()`，提示用 `ToolBridge.toast()`；不直接碰 Node、fs、原生对话框。文档缓冲与未保存草稿等业务状态不要写 `localStorage` / `sessionStorage`：需要跨重启保留时由工具后端经 `python/system/file_io.py` 原子写入 `<应用根>/data/drafts/<工具 id>.json`（页面只经 `ToolBridge.call()` 读写）。
 - **计算在后端**：页面只做 DOM 渲染，计数、换算、格式化全部在 Python 侧完成并返回成品字段。
 - **同步维护**：新增/删除工具时同步更新注册表、`scripts/selftest.js` 的样例方法、README 目录结构与借物表。
 - **页面保活**：外壳切换页面只隐藏 / 显示 iframe，不会重新加载页面脚本；需要“切走时暂停”的后台副作用（如播放音频）请用 `window.ToolBridge.onVisibility((visible) => { ... })` 处理，切回时不会自动重放离开前的动作；不要依赖“每次进入页面都重新执行脚本”来刷新数据。
 
 ## 复用自绘控件
+
+**次要按钮**（`tool-base.css` 的 `.btn-ghost`，与 `button.primary` 成对使用）：
+
+```html
+<button class="btn-ghost" type="button">另存为</button>
+```
+
+- 透明底 + 细边框，悬停加背景、`disabled` 降透明度；用于导出、另存为、复制、排序等弱于主操作的动作，主操作仍用 `button.primary`；
+- 页面不要在自己的 `style.css` 里重新定义它，只按需微调外边距或尺寸。
 
 原生 `<select>` / 滚动条在 Windows 上无法跟随主题，外壳已经把这两样自绘好了，页面直接复用：
 
@@ -184,6 +193,8 @@ window.ToolBridge.toast({ type: 'error', title: '调用失败', message: e.messa
 | `clipboard.write` | 写系统剪贴板（只支持文本），返回 `{copied, length}`；空文本会报错。配合 `ToolBridge.toast()` 给「已复制」反馈 |
 
 需要「打开文件 / 导出文件」的工具不要自己碰文件系统，也不要在页面里判断扩展名：对话框由主进程弹（原生、模态到窗口），校验与写入统一走 `python/system/file_io.py` 注册的 `file.inspect` / `file.write`，页面只调用上面四个 `files.*`。这样每个工具的实现只有「拿到路径 → 交给自己的后端算 → 要写就交给系统服务写」三步。
+
+工具自己的本地草稿文件（如歌词字幕编辑的未保存缓冲区）固定放在 `<应用根>/data/drafts/<工具 id>.json`，由工具后端用 `file_io.write_text` 原子写入，页面经 `ToolBridge.call()` 调工具自己的 `*.draftRead / draftWrite / draftClear`，不使用浏览器存储，也不往用户字幕 / 音频文件旁写侧车文件。
 
 ## 应用图标
 

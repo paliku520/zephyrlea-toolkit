@@ -25,7 +25,7 @@ start.bat safe --self-test       :: 透传额外参数给 electron
 ```bash
 npm install                     # 安装 Electron 31
 py -3.14 -m venv .venv          # 用 Python 3.14 建虚拟环境（也可用 3.13）
-pip install -r python/requirements.txt   # 装后端依赖（仅「BPM 测试」需要；系统服务只用标准库）
+pip install -r python/requirements.txt   # 装后端依赖（仅「BPM 测试」需要；系统服务与「歌词字幕编辑」只用标准库）
 npm run selftest                # 纯 Node 侧验证 stdio 协议（不开窗口）
 npm start                       # 启动应用
 ```
@@ -65,7 +65,7 @@ pip install -r python/requirements-build.txt # PyInstaller，装进项目 .venv
 | `ZephyrLeaToolkit-<版本>-x64.exe` | NSIS 安装包（非一键，可选安装目录，默认按用户安装到可写目录） |
 | `ZephyrLeaToolkit-<版本>-x64.zip` | 免安装压缩包，解压即用 |
 
-- **后端**：开发态由 `.venv` 的 Python 拉起各后端脚本；打包态统一使用安装目录下的 `backend.exe <入口 id>`（`system` / `bpm-analyzer`），仍是「一个入口一个子进程」，协议与生命周期策略不变。打包脚本把 `python/` 全部后端打进 onefile 的 `backend.exe`（含 numpy / soundfile / libsndfile）。
+- **后端**：开发态由 `.venv` 的 Python 拉起各后端脚本；打包态统一使用安装目录下的 `backend.exe <入口 id>`（`system` / `bpm-analyzer` / `lrc-srt-editor`），仍是「一个入口一个子进程」，协议与生命周期策略不变。打包脚本把 `python/` 全部后端打进 onefile 的 `backend.exe`（含 numpy / soundfile / libsndfile）。
 - **离线打包**：`build.electronDist` 指向本地 `node_modules/electron/dist`，不联网重新下载 Electron（规避代理 / 证书问题）；electron-builder 先输出到 `.tmp` 暂存目录，成功后再合并到 `dist/`，重复打包不会被旧 `win-unpacked` 卡住。
 - **数据与日志**：打包后 `data/`、`logs/` 固定在安装目录旁（与主程序同级）；开发态仍在项目根。安装包默认按用户安装到可写目录，不需要管理员权限。
 - **软件信息**：版本取 `python/__version__.py`（`npm run pack` 自动同步到 `package.json`）；产品名 `ZephyrLea Toolkit`、主程序 `ZephyrLeaToolkit.exe`、`appId` `com.zephyrlea.toolkit`、发布者 `paliku520(ZephyrLea)`、版权 `Copyright © 2026 paliku520(ZephyrLea)`、图标 `assets/iron-origin.ico`，统一写在 `package.json` 的 `build` 字段；`backend.exe` 的版本资源由 `scripts/pack-backend.js` 按同一份版本与署名生成。
@@ -92,19 +92,20 @@ zephyrlea-toolkit/
 │                              #   ui/ 共享控件（ui-select.js/.css、number-stepper.js、confirm-dialog.js/.css、tooltip.js/.css）
 ├── python/
 │   ├── __version__.py         # ★ 版本号唯一来源（改版本只改这里）
-│   ├── backend.py             # 打包后端的统一入口：backend.exe <入口 id> 分发到 system / bpm-analyzer
+│   ├── backend.py             # 打包后端的统一入口：backend.exe <入口 id> 分发到 system / bpm-analyzer / lrc-srt-editor
 │   ├── paths.py               # 应用根目录解析（开发态=项目根，打包态=安装目录）
 │   ├── rpc.py                 # JSON-RPC 2.0 over stdio 服务基座
 │   ├── logger.py              # ★ 可复用日志初始化（文件 + 控制台）
-│   ├── requirements.txt       # 后端依赖（BPM 测试需要：realtime-bpm-analyzer / numpy / soundfile）
+│   ├── requirements.txt       # 后端依赖（仅 BPM 测试需要：realtime-bpm-analyzer / numpy / soundfile；其它后端只用标准库）
 │   ├── requirements-build.txt # 打包依赖（PyInstaller）
 │   ├── system/settings_service.py   # 系统服务：setting.json 读写 + 运行时探测 + 文件访问
 │   ├── system/file_io.py            # ★ 公共文件模块：路径校验、原子写入（工具共用）
-│   └── tools/                 # 工具后端脚本（当前：bpm_analyzer.py）
-├── tools/                     # 工具页面目录（每个工具一个子目录，当前：bpm-analyzer/）
+│   └── tools/                 # 工具后端脚本（当前：bpm_analyzer.py、subtitle_editor.py）
+├── tools/                     # 工具页面目录（每个工具一个子目录，当前：bpm-analyzer/、lrc-srt-editor/）
 ├── build/                     # 打包中间产物：build/backend/dist/backend.exe（gitignore）
 ├── dist/                      # 打包产物：安装包 / zip / win-unpacked（gitignore）
 ├── data/setting.json          # 运行期配置（gitignore，首次写入自动创建；打包态在安装目录旁）
+├── data/drafts/               # 工具本地草稿文件（gitignore，按需创建；当前：lrc-srt-editor.json）
 ├── logs/                      # 运行日志（gitignore；打包态在安装目录旁）
 ├── docs/                      # 详细文档（见下节）
 └── scripts/                   # selftest.js 协议自检 / version.js 版本 / eol.js 换行

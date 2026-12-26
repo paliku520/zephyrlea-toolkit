@@ -84,6 +84,16 @@ const registry = [
     python: 'python/tools/bpm_analyzer.py',
     lifecycle: 'idle',
   },
+  {
+    id: 'lrc-srt-editor',
+    kind: 'tool',
+    name: '歌词字幕编辑',
+    icon: 'captions',
+    description: 'LRC 歌词与 SRT 字幕逐条编辑、校验、整体偏移与格式互转，可配合音频一键取时间打轴',
+    html: 'tools/lrc-srt-editor/index.html',
+    python: 'python/tools/subtitle_editor.py',
+    lifecycle: 'idle',
+  },
 ];
 
 /** 按 id 取条目（不存在返回 undefined）。 */
