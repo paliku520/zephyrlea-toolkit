@@ -294,7 +294,7 @@
 }
 
 .advanced-body {
-  padding: 2px 18px 18px;
+  padding: 2px 18px 16px;
 }
 
 /* 展开时内容轻微下沉淡入（hidden 属性切换即可重播，无需 JS） */
@@ -303,16 +303,19 @@
 }
 
 .group + .group {
-  margin-top: 16px;
-  padding-top: 14px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
 }
 
-.group h3 {
-  margin: 0 0 1px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
+/* 二级折叠的标题行：负外边距让标题与分组内容左对齐，悬停底色略微外扩 */
+.group > .ui-collapse-toggle {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+}
+
+.group > .ui-collapse-body {
+  padding-top: 4px;
 }
 
 .advanced-body .switch-row:first-of-type,

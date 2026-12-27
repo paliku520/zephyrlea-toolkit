@@ -1,0 +1,78 @@
+/* 可折叠小节：标题行（箭头 + 标题 + 摘要）+ 内容区，供页面组合出任意层级。
+ * 宿主元素加 .ui-collapse；页面可复用此基础样式，再叠加自己的间距与分组样式。
+ * 依赖 tool-base.css 的 rise-in 关键帧与主题令牌。 */
+
+.ui-collapse {
+  min-width: 0;
+}
+
+.ui-collapse-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.ui-collapse-toggle:hover {
+  background: var(--bg-elev-2);
+}
+
+.ui-collapse-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ui-collapse-chevron {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-right: 1.6px solid var(--text-faint);
+  border-bottom: 1.6px solid var(--text-faint);
+  transform: rotate(-45deg);
+  transition: transform 260ms var(--ease-spring), border-color var(--dur-fast) var(--ease-out);
+}
+
+.ui-collapse-toggle:hover .ui-collapse-chevron {
+  border-color: var(--accent);
+}
+
+.ui-collapse.is-open > .ui-collapse-toggle .ui-collapse-chevron {
+  transform: rotate(45deg);
+}
+
+.ui-collapse-title {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.ui-collapse-hint {
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-collapse-body {
+  padding-top: 6px;
+}
+
+/* 展开时内容轻微下沉淡入（hidden 属性切换即可重播，无需 JS） */
+.ui-collapse-body:not([hidden]) {
+  animation: rise-in 220ms var(--ease-out) backwards;
+}

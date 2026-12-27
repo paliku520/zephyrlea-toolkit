@@ -130,6 +130,33 @@ const ok = await window.ConfirmDialog.open({
 - 确认按钮复用 `tool-base.css` 的 `button.primary`，弹层与取消按钮只消费 `theme.css` 令牌；
 - `open()` 返回 `Promise<boolean>`：确认 `true`，取消 / Esc / 点遮罩 `false`。
 
+**可折叠小节**（`src/renderer/ui/collapse.js`，样式 `collapse.css`）：
+
+```html
+<link rel="stylesheet" href="../../src/renderer/ui/collapse.css" />
+<section class="ui-collapse" id="my-group">
+  <button class="ui-collapse-toggle" type="button" aria-expanded="false" aria-controls="my-group-body">
+    <span class="ui-collapse-chevron" aria-hidden="true"></span>
+    <span class="ui-collapse-title">分组名</span>
+    <span class="ui-collapse-hint">一句话摘要（可省略）</span>
+  </button>
+  <div class="ui-collapse-body" id="my-group-body" hidden>…内容…</div>
+</section>
+<script src="../../src/renderer/ui/collapse.js"></script>
+```
+
+```js
+const collapse = window.UiCollapse.create(document.getElementById('my-group'), {
+  open: false,                  // 可省略，默认按 HTML 里的 hidden 状态
+  onChange: (open) => { ... },  // 用户点击或 API 切换后才触发
+});
+collapse.open(); / collapse.close(); / collapse.toggle(); / collapse.setOpen(true);
+```
+
+- 结构与初始 `hidden` 写在 HTML 里，脚本只维护 `aria-expanded`、`.is-open` 与 `hidden`；缺 `id` 时自动补一个供 `aria-controls` 关联；
+- 折叠动画复用 `tool-base.css` 的 `rise-in`，深浅主题只消费 `theme.css` 令牌；
+- `.ui-collapse` 可以嵌套组合出多级折叠，各实例互相独立；设置页的「高级设置」展开后的四个分组就是二级折叠示例（间距与对齐由 `settings.css` 微调）。
+
 **悬停提示**（`src/renderer/ui/tooltip.js`，样式 `tooltip.css`）：
 
 ```html

@@ -9,6 +9,7 @@
     <title>设置</title>
     <link rel="stylesheet" href="../tool-base.css" />
     <link rel="stylesheet" href="../ui/ui-select.css" />
+    <link rel="stylesheet" href="../ui/collapse.css" />
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body class="page-settings">
@@ -49,101 +50,128 @@
       </button>
 
       <div class="advanced-body" id="advanced-body" hidden>
-        <div class="group">
-          <h3>运行时</h3>
-          <dl class="kv" id="runtime-kv"></dl>
+        <section class="ui-collapse group" id="group-runtime">
+          <button class="ui-collapse-toggle" type="button" aria-expanded="false" aria-controls="group-runtime-body">
+            <span class="ui-collapse-chevron" aria-hidden="true"></span>
+            <span class="ui-collapse-title">运行时</span>
+            <span class="ui-collapse-hint">环境信息、空闲释放、重启后端</span>
+          </button>
 
-          <div class="select-row">
-            <div class="select-text">
-              <strong>空闲释放</strong>
-              <p class="hint">工具后端闲置超过这个时长就自动关闭，下次调用时自动重新拉起</p>
+          <div class="ui-collapse-body" id="group-runtime-body" hidden>
+            <dl class="kv" id="runtime-kv"></dl>
+
+            <div class="select-row">
+              <div class="select-text">
+                <strong>空闲释放</strong>
+                <p class="hint">工具后端闲置超过这个时长就自动关闭，下次调用时自动重新拉起</p>
+              </div>
+              <div class="ui-select" id="idle-release"></div>
             </div>
-            <div class="ui-select" id="idle-release"></div>
-          </div>
 
-          <div class="row actions">
-            <button class="primary" id="btn-probe" type="button">重新探测</button>
-            <button class="primary" id="btn-restart" type="button">重启全部后端</button>
-            <span class="meta" id="runtime-foot"></span>
-          </div>
-        </div>
-
-        <div class="group">
-          <h3>启动行为</h3>
-
-          <div class="switch-row">
-            <div class="switch-text">
-              <strong>记住窗口尺寸</strong>
-              <p class="hint">退出时记录窗口大小与位置，下次启动恢复</p>
+            <div class="row actions">
+              <button class="primary" id="btn-probe" type="button">重新探测</button>
+              <button class="primary" id="btn-restart" type="button">重启全部后端</button>
+              <span class="meta" id="runtime-foot"></span>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="rememberWindow" />
-              <span class="track"></span>
-            </label>
           </div>
+        </section>
 
-          <div class="switch-row">
-            <div class="switch-text">
-              <strong>单实例运行</strong>
-              <p class="hint">再次启动时拉起已有窗口，而不是新开一个实例（下次启动生效）</p>
+        <section class="ui-collapse group" id="group-startup">
+          <button class="ui-collapse-toggle" type="button" aria-expanded="false" aria-controls="group-startup-body">
+            <span class="ui-collapse-chevron" aria-hidden="true"></span>
+            <span class="ui-collapse-title">启动行为</span>
+            <span class="ui-collapse-hint">窗口尺寸、单实例、恢复上次页面</span>
+          </button>
+
+          <div class="ui-collapse-body" id="group-startup-body" hidden>
+            <div class="switch-row">
+              <div class="switch-text">
+                <strong>记住窗口尺寸</strong>
+                <p class="hint">退出时记录窗口大小与位置，下次启动恢复</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="rememberWindow" />
+                <span class="track"></span>
+              </label>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="singleInstance" />
-              <span class="track"></span>
-            </label>
-          </div>
 
-          <div class="switch-row">
-            <div class="switch-text">
-              <strong>启动时恢复上次页面</strong>
-              <p class="hint">关闭时记住停留的页面；关闭则每次从主页开始</p>
+            <div class="switch-row">
+              <div class="switch-text">
+                <strong>单实例运行</strong>
+                <p class="hint">再次启动时拉起已有窗口，而不是新开一个实例（下次启动生效）</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="singleInstance" />
+                <span class="track"></span>
+              </label>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="restoreLastPage" />
-              <span class="track"></span>
-            </label>
-          </div>
 
-          <p class="meta" id="config-meta"></p>
-        </div>
-
-        <div class="group">
-          <h3>日志</h3>
-          <p class="hint">每次启动写一份 <code>logs/app-*.log</code>；清理只删除历史日志，当前会话正在写入的文件保留不变</p>
-          <p class="meta" id="logs-meta">统计中…</p>
-
-          <div class="row actions">
-            <button class="primary" id="btn-clean-logs" type="button">清理日志文件</button>
-            <span class="meta" id="logs-foot"></span>
-          </div>
-        </div>
-
-        <div class="group">
-          <h3>调试</h3>
-
-          <div class="switch-row">
-            <div class="switch-text">
-              <strong>调试模式</strong>
-              <p class="hint">开启后可用独立调试控制台查看日志、进程与路径，并显示工具运行状态；仅本次运行有效，关闭应用后自动关闭</p>
+            <div class="switch-row">
+              <div class="switch-text">
+                <strong>启动时恢复上次页面</strong>
+                <p class="hint">关闭时记住停留的页面；关闭则每次从主页开始</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="restoreLastPage" />
+                <span class="track"></span>
+              </label>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="debugEnabled" />
-              <span class="track"></span>
-            </label>
-          </div>
 
-          <div class="row actions">
-            <button class="primary" id="btn-debug" type="button">打开调试控制台</button>
-            <span class="meta" id="debug-foot">调试模式未开启</span>
+            <p class="meta" id="config-meta"></p>
           </div>
+        </section>
 
-          <p class="hint">快捷键 Ctrl+Shift+D 可随时开关调试控制台。</p>
-        </div>
+        <section class="ui-collapse group" id="group-logs">
+          <button class="ui-collapse-toggle" type="button" aria-expanded="false" aria-controls="group-logs-body">
+            <span class="ui-collapse-chevron" aria-hidden="true"></span>
+            <span class="ui-collapse-title">日志</span>
+            <span class="ui-collapse-hint">占用统计与清理历史日志</span>
+          </button>
+
+          <div class="ui-collapse-body" id="group-logs-body" hidden>
+            <p class="hint">每次启动写一份 <code>logs/app-*.log</code>；清理只删除历史日志，当前会话正在写入的文件保留不变</p>
+            <p class="meta" id="logs-meta">统计中…</p>
+
+            <div class="row actions">
+              <button class="primary" id="btn-clean-logs" type="button">清理日志文件</button>
+              <span class="meta" id="logs-foot"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="ui-collapse group" id="group-debug">
+          <button class="ui-collapse-toggle" type="button" aria-expanded="false" aria-controls="group-debug-body">
+            <span class="ui-collapse-chevron" aria-hidden="true"></span>
+            <span class="ui-collapse-title">调试</span>
+            <span class="ui-collapse-hint">调试模式与调试控制台</span>
+          </button>
+
+          <div class="ui-collapse-body" id="group-debug-body" hidden>
+            <div class="switch-row">
+              <div class="switch-text">
+                <strong>调试模式</strong>
+                <p class="hint">开启后可用独立调试控制台查看日志、进程与路径，并显示工具运行状态；仅本次运行有效，关闭应用后自动关闭</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="debugEnabled" />
+                <span class="track"></span>
+              </label>
+            </div>
+
+            <div class="row actions">
+              <button class="primary" id="btn-debug" type="button">打开调试控制台</button>
+              <span class="meta" id="debug-foot">调试模式未开启</span>
+            </div>
+
+            <p class="hint">快捷键 Ctrl+Shift+D 可随时开关调试控制台。</p>
+          </div>
+        </section>
       </div>
     </section>
 
     <script src="../tool-bridge.js"></script>
     <script src="../ui/ui-select.js"></script>
+    <script src="../ui/collapse.js"></script>
     <script src="settings.js"></script>
   </body>
 </html>

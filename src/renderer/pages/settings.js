@@ -11,6 +11,7 @@ const els = {
   configMeta: document.getElementById('config-meta'),
   advancedToggle: document.getElementById('advanced-toggle'),
   advancedBody: document.getElementById('advanced-body'),
+  advancedGroups: [...document.querySelectorAll('.advanced-body .ui-collapse')],
   themeSeg: document.getElementById('theme-seg'),
   rememberWindow: document.getElementById('rememberWindow'),
   singleInstance: document.getElementById('singleInstance'),
@@ -114,6 +115,13 @@ async function save(patch, { silent = false } = {}) {
 }
 
 /* ---------------- 高级设置折叠 ---------------- */
+
+function initAdvancedGroups() {
+  // 二级折叠：各分组默认收起、互相独立，不记忆状态
+  for (const group of els.advancedGroups) {
+    window.UiCollapse.create(group, { open: false });
+  }
+}
 
 function setAdvancedOpen(open) {
   els.advancedBody.hidden = !open;
@@ -339,6 +347,7 @@ els.btnReset.addEventListener('click', async () => {
 /* ---------------- 启动 ---------------- */
 
 initIdleSelect();
+initAdvancedGroups();
 
 async function boot() {
   try {
