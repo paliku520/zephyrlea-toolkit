@@ -31,6 +31,8 @@ const els = {
   dirtyDot: document.getElementById('dirty-dot'),
   staleChip: document.getElementById('stale-chip'),
   save: document.getElementById('save'),
+  undo: document.getElementById('undo'),
+  redo: document.getElementById('redo'),
   saveAs: document.getElementById('save-as'),
   renameFile: document.getElementById('rename-file'),
   renameBox: document.getElementById('rename-box'),
@@ -159,6 +161,138 @@ function docPayload() {
 function audioDurationMs() {
   const duration = els.audio.duration;
   return state.audio && Number.isFinite(duration) && duration > 0 ? Math.round(duration * 1000) : null;
+}
+
+/* ---------------- 撤销 / 重做（当前文档会话内有效，不持久化） ---------------- */
+
+const MAX_HISTORY = 100;
+const TYPING_MERGE_MS = 600;
+
+const undoStack = [];
+const redoStack = [];
+let historyPresent = null; // 当前文档状态的快照 JSON
+let typingGroup = null; // { key, time }：同一输入框停顿内的连续输入合并为一步
+
+/** 文档快照：只含可撤销的内容字段（格式 / 元数据 / 条目原文）。 */
+function docSnapshot(doc) {
+  const source = doc || state.doc;
+  if (!source) return null;
+  return {
+    format: source.format,
+    meta: (source.meta || []).map((row) => ({ key: row.key || '', value: row.value || '' })),
+    cues: (source.cues || []).map((cue) => ({
+      startText: cue.startText || '',
+      endText: cue.endText || '',
+      text: cue.text || '',
+    })),
+  };
+}
+
+function snapshotJson(doc) {
+  const snap = docSnapshot(doc);
+  return snap ? JSON.stringify(snap) : null;
+}
+
+function updateHistoryButtons() {
+  if (!els.undo || !els.redo) return;
+  const canUndo = Boolean(state.doc && undoStack.length);
+  const canRedo = Boolean(state.doc && redoStack.length);
+  els.undo.disabled = !canUndo;
+  els.redo.disabled = !canRedo;
+  els.undo.dataset.tip = canUndo
+    ? `撤销（Ctrl+Z）\n可撤销 ${undoStack.length} 步`
+    : '撤销（Ctrl+Z）\n暂无可撤销的操作';
+  els.redo.dataset.tip = canRedo
+    ? `重做（Ctrl+Y / Ctrl+Shift+Z）\n可重做 ${redoStack.length} 步`
+    : '重做（Ctrl+Y / Ctrl+Shift+Z）\n暂无可重做的操作';
+}
+
+/** 打开 / 新建 / 丢弃 / 恢复草稿后清空历史，把当前状态记为起点。 */
+function resetHistory() {
+  undoStack.length = 0;
+  redoStack.length = 0;
+  typingGroup = null;
+  historyPresent = snapshotJson(state.doc);
+  updateHistoryButtons();
+}
+
+/**
+ * 记录一次文档变更：把上一个状态压入撤销栈并清空重做栈。
+ * coalesceKey 非空时，同一输入框在 TYPING_MERGE_MS 内的连续输入合并为一步；其它操作各自独立成步。
+ */
+function commitHistory({ coalesceKey = null } = {}) {
+  if (!state.doc) return;
+  const snap = snapshotJson(state.doc);
+  if (snap === historyPresent) return;
+  const now = performance.now();
+  const canMerge =
+    Boolean(coalesceKey) &&
+    Boolean(typingGroup) &&
+    typingGroup.key === coalesceKey &&
+    now - typingGroup.time < TYPING_MERGE_MS &&
+    undoStack.length > 0;
+  if (!canMerge && historyPresent !== null) {
+    undoStack.push(historyPresent);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+  }
+  historyPresent = snap;
+  redoStack.length = 0;
+  typingGroup = coalesceKey ? { key: coalesceKey, time: now } : null;
+  updateHistoryButtons();
+}
+
+/** 后端归一化（失焦格式化、载入音频后重算）是当前这一步编辑的收尾：只同步快照，不新增撤销点。 */
+function foldHistory() {
+  if (!state.doc || historyPresent === null) return;
+  const snap = snapshotJson(state.doc);
+  if (snap === historyPresent) return;
+  historyPresent = snap;
+  typingGroup = null;
+  updateHistoryButtons();
+}
+
+function stepHistory(fromStack, toStack, label) {
+  if (!state.doc || !fromStack.length) return Promise.resolve();
+  return enqueue(async () => {
+    if (!state.doc || !fromStack.length) return;
+    const target = fromStack[fromStack.length - 1];
+    const current = historyPresent;
+    const res = await call('subtitle.normalize', {
+      doc: JSON.parse(target),
+      audioDurationMs: audioDurationMs(),
+    });
+    if (!state.doc) return;
+    fromStack.pop();
+    toStack.push(current);
+    applyResult(res, { rebuild: true, markDirty: false });
+    // 格式转换被撤销 / 重做后，建议保存名与未保存文档名跟着当前格式走
+    const stem = state.stem || '未命名';
+    state.suggestedName = `${stem}.${state.doc.format}`;
+    if (!state.path) state.name = `${stem}.${state.doc.format}`;
+    historyPresent = snapshotJson(state.doc);
+    typingGroup = null;
+    // 回到已保存内容时恢复干净状态并清掉本地草稿
+    const clean = Boolean(state.saved) && historyPresent === snapshotJson(state.saved.doc);
+    if (clean) {
+      setDirty(false);
+      await clearDraftFile();
+    } else {
+      setDirty(true);
+    }
+    renderDocBar();
+    updateHistoryButtons();
+    setStamp(label === 'undo' ? '已撤销' : '已重做');
+  });
+}
+
+function undo() {
+  if (!state.doc || !undoStack.length) return Promise.resolve();
+  return stepHistory(undoStack, redoStack, 'undo');
+}
+
+function redo() {
+  if (!state.doc || !redoStack.length) return Promise.resolve();
+  return stepHistory(redoStack, undoStack, 'redo');
 }
 
 /* ---------------- 缓存 / 源文件状态 ---------------- */
@@ -429,6 +563,7 @@ async function restoreDraft(parsed) {
       audioDurationMs: audioDurationMs(),
     });
     applyResult(res, { rebuild: true, markDirty: false });
+    resetHistory();
     await refreshSourceStale();
     setDirty(true);
     renderDocBar();
@@ -511,6 +646,7 @@ function resetToNoDocument() {
   updateCueAudioState();
   activeKey = '';
   syncActiveCue({ follow: false });
+  resetHistory();
   setDirty(false);
 }
 
@@ -556,6 +692,7 @@ async function discardChanges() {
         audioDurationMs: audioDurationMs(),
       });
       applyResult(res, { rebuild: true, markDirty: false });
+      resetHistory();
       setDirty(false);
       await clearDraftFile();
       await refreshSourceStale();
@@ -620,6 +757,7 @@ async function clearCues() {
       audioDurationMs: audioDurationMs(),
     });
     applyResult(res, { rebuild: true, markDirty: true });
+    commitHistory();
     setStamp(`已清空 ${res.clearedCount} 条`);
     toast('success', '已清空全部条目', `共清除 ${res.clearedCount} 条${keepMeta ? '，元数据已保留' : ''}`);
   });
@@ -664,6 +802,7 @@ function renderDocBar() {
     if (!els.renameBox.hidden) closeRenameBox();
     els.renameFile.disabled = true;
     els.renameFile.dataset.tip = '仅已保存到磁盘的文件支持重命名\n新建文档请在保存时命名';
+    updateHistoryButtons();
     return;
   }
   els.renameFile.disabled = !state.path;
@@ -671,6 +810,7 @@ function renderDocBar() {
     ? '重命名磁盘上的当前文件（同目录改名，内容不变）'
     : '仅已保存到磁盘的文件支持重命名\n新建文档请在保存时命名';
   if (!state.path && !els.renameBox.hidden) closeRenameBox();
+  updateHistoryButtons();
   const fmt = state.doc.format;
   els.formatBadge.textContent = fmt.toUpperCase();
   els.formatBadge.dataset.format = fmt;
@@ -685,6 +825,7 @@ function renderDocBar() {
   els.staleChip.hidden = !(state.path && state.sourceStale);
   els.metaPanel.hidden = fmt !== 'lrc';
   els.cuesStamp.textContent = statsText();
+  updateHistoryButtons();
 }
 
 function setIssueMark(node, level) {
@@ -977,7 +1118,7 @@ function applyResult(res, { rebuild = true, markDirty = true } = {}) {
 
 /* ---------------- 编辑操作 ---------------- */
 
-function normalizeNow({ rebuild = false, markDirty = true } = {}) {
+function normalizeNow({ rebuild = false, markDirty = true, history = 'fold' } = {}) {
   if (!state.doc) return Promise.resolve();
   return enqueue(async () => {
     if (!state.doc) return;
@@ -986,6 +1127,8 @@ function normalizeNow({ rebuild = false, markDirty = true } = {}) {
       audioDurationMs: audioDurationMs(),
     });
     applyResult(res, { rebuild, markDirty });
+    if (history === 'fold') foldHistory();
+    else if (history === 'push') commitHistory();
   });
 }
 
@@ -996,6 +1139,7 @@ function addCue(startMs) {
     if (startMs !== undefined && startMs !== null) params.startMs = startMs;
     const res = await call('subtitle.addCue', params);
     applyResult(res, { rebuild: true, markDirty: true });
+    commitHistory();
     const row = els.cueList.querySelector(`.cue[data-index="${res.addedIndex}"]`);
     if (row) {
       row.scrollIntoView({ block: 'nearest' });
@@ -1015,6 +1159,7 @@ function removeCueRow(index) {
       audioDurationMs: audioDurationMs(),
     });
     applyResult(res, { rebuild: true, markDirty: true });
+    commitHistory();
     setStamp(`已删除第 ${res.removedIndex + 1} 条`);
   });
 }
@@ -1029,6 +1174,7 @@ function moveCueRow(index, dir) {
       audioDurationMs: audioDurationMs(),
     });
     applyResult(res, { rebuild: true, markDirty: true });
+    commitHistory();
     const row = els.cueList.querySelector(`.cue[data-index="${res.movedIndex}"]`);
     if (row) row.scrollIntoView({ block: 'nearest' });
   });
@@ -1042,6 +1188,7 @@ function sortCues() {
       audioDurationMs: audioDurationMs(),
     });
     applyResult(res, { rebuild: true, markDirty: true });
+    commitHistory();
     setStamp('已按时间排序');
     toast('success', '已按时间排序', `共 ${res.stats.count} 条`);
   });
@@ -1065,6 +1212,7 @@ function shiftCues() {
       audioDurationMs: audioDurationMs(),
     });
     applyResult(res, { rebuild: false, markDirty: true });
+    commitHistory();
     els.shiftMs.value = '0';
     els.shiftMs.dispatchEvent(new Event('input', { bubbles: true }));
     setStamp(`已整体偏移 ${delta > 0 ? '+' : ''}${delta} ms`);
@@ -1092,6 +1240,7 @@ function pickCurrentTime(index, role) {
       audioDurationMs: audioDurationMs(),
     });
     applyResult(res, { rebuild: false, markDirty: true });
+    commitHistory();
     const label = role === 'start' ? '开始' : '结束';
     setStamp(`第 ${index + 1} 条${label}时间已设为 ${res.valueText}`);
   });
@@ -1195,6 +1344,7 @@ async function loadDocFromInfo(info, { reload = false } = {}) {
     await clearDraftFile();
     setDirty(false);
     applyResult(res, { rebuild: true, markDirty: false });
+    resetHistory();
     if (reload) {
       setStamp(`已从磁盘重新载入 · ${res.file.name}`, 'ok');
       toast('success', '已从磁盘重新载入', `${res.file.name} · ${res.stats.count} 条`);
@@ -1255,6 +1405,7 @@ async function newDoc(format) {
     await clearDraftFile();
     setDirty(false);
     applyResult(res, { rebuild: true, markDirty: false });
+    resetHistory();
     setStamp(`已新建空白 ${format.toUpperCase()} 文档`);
     toast('info', `已新建 ${format.toUpperCase()} 文档`, '填写条目后点「保存」时再选择位置');
   } catch (error) {
@@ -1299,6 +1450,7 @@ async function onFormatChange(target) {
       state.sizeText = '';
       state.suggestedName = res.suggestedName || state.name;
       applyResult(res, { rebuild: true, markDirty: true });
+      commitHistory();
       setStamp(`已转换为 ${target.toUpperCase()} · 保存时选择新位置`);
       toast('success', `已转换为 ${target.toUpperCase()}`, `共 ${res.stats.count} 条`);
     } catch (error) {
@@ -1879,6 +2031,12 @@ document.querySelectorAll('[data-action="new-srt"]').forEach((button) => {
 });
 
 els.save.addEventListener('click', () => saveDoc(false));
+els.undo.addEventListener('click', () => {
+  undo();
+});
+els.redo.addEventListener('click', () => {
+  redo();
+});
 els.saveAs.addEventListener('click', () => saveDoc(true));
 els.renameFile.addEventListener('click', openRenameBox);
 els.renameCancel.addEventListener('click', closeRenameBox);
@@ -1933,10 +2091,16 @@ els.metaRows.addEventListener('input', (event) => {
   const row = target.closest('.meta-row');
   const entry = row ? state.doc.meta[Number(row.dataset.index)] : null;
   if (!entry) return;
-  if (target.classList.contains('meta-key')) entry.key = target.value;
-  else if (target.classList.contains('meta-value')) entry.value = target.value;
-  else return;
+  let field = '';
+  if (target.classList.contains('meta-key')) {
+    entry.key = target.value;
+    field = 'key';
+  } else if (target.classList.contains('meta-value')) {
+    entry.value = target.value;
+    field = 'value';
+  } else return;
   setDirty(true);
+  commitHistory({ coalesceKey: `meta:${row.dataset.index}:${field}` });
 });
 
 els.metaRows.addEventListener('change', (event) => {
@@ -1952,6 +2116,7 @@ els.metaRows.addEventListener('click', (event) => {
   if (!row) return;
   state.doc.meta.splice(Number(row.dataset.index), 1);
   setDirty(true);
+  commitHistory();
   normalizeNow();
 });
 
@@ -1990,16 +2155,19 @@ els.cueList.addEventListener('input', (event) => {
   if (!state.doc || !(target instanceof Element)) return;
   const row = target.closest('.cue');
   if (!row) return;
-  const cue = state.doc.cues[Number(row.dataset.index)];
+  const index = Number(row.dataset.index);
+  const cue = state.doc.cues[index];
   if (!cue) return;
   if (target.classList.contains('time-input')) {
     if (target.dataset.role === 'start') cue.startText = target.value;
     else cue.endText = target.value;
     setDirty(true);
+    commitHistory({ coalesceKey: `cue:${index}:${target.dataset.role}` });
   } else if (target.classList.contains('cue-text')) {
     cue.text = target.value;
     autoGrow(target);
     setDirty(true);
+    commitHistory({ coalesceKey: `cue:${index}:text` });
     syncActiveCue({ follow: false });
   }
 });
@@ -2184,6 +2352,21 @@ document.addEventListener('keydown', (event) => {
   if (String(event.key).toLowerCase() !== 's') return;
   event.preventDefault();
   if (state.doc) saveDoc(false);
+});
+
+// 撤销 / 重做快捷键：Ctrl+Z 撤销，Ctrl+Y 或 Ctrl+Shift+Z 重做（输入框内保留原生文本撤销）
+document.addEventListener('keydown', (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const key = String(event.key).toLowerCase();
+  const isUndo = key === 'z' && !event.shiftKey;
+  const isRedo = key === 'y' || (key === 'z' && event.shiftKey);
+  if (!isUndo && !isRedo) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  if (isUndo) undo();
+  else redo();
 });
 
 // 空格键：输入框之外强制切换播放 / 暂停（捕获阶段拦下，避免触发当前聚焦按钮的点击）
