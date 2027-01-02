@@ -10,7 +10,7 @@ from __future__ import annotations
 
 APP_NAME = "ZephyrLea Toolkit"
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # 便于代码里做比较，例如 (0, 1, 0)
 __version_info__: tuple[int, ...] = tuple(

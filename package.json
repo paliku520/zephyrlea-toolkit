@@ -1,6 +1,6 @@
 {
   "name": "zephyrlea-toolkit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "ZephyrLea Toolkit — 基于 Electron + Python 的模块化桌面工具集",
   "author": {
