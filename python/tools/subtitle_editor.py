@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import sys
@@ -54,6 +55,8 @@ _SRT_TIMELINE_RE = re.compile(
     r"^(?P<start>\d{1,3}:\d{1,2}(?::\d{1,2})?[.,]\d{1,3})\s*-->\s*"
     r"(?P<end>\d{1,3}:\d{1,2}(?::\d{1,2})?[.,]\d{1,3})(?:\s+.*)?$"
 )
+_INVALID_NAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+MAX_NAME_CHARS = 200
 
 
 # ------------------------------------------------------------------ 时间格式
@@ -719,6 +722,73 @@ def empty_doc(params: dict) -> dict:
     result = _evaluate({"format": fmt, "meta": [], "cues": []})
     result["suggestedName"] = file_io.safe_name("未命名", f".{fmt}", stamp=False)
     return result
+
+
+@server.method("subtitle.renameFile")
+def rename_file(params: dict) -> dict:
+    """就地重命名已保存的歌词 / 字幕文件：同目录改名，不碰内容，扩展名须与当前文件一致。"""
+    raw_path = params.get("path")
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise RpcError("path 必须是非空字符串", -32602)
+    raw_name = params.get("newName")
+    if not isinstance(raw_name, str) or not raw_name.strip():
+        raise RpcError("新文件名不能为空", -32602)
+
+    source = pathlib.Path(raw_path.strip().strip('"'))
+    if source.suffix.lower() not in DOC_EXTENSIONS:
+        raise RpcError("只能重命名 .lrc / .srt 文件", -32602)
+    if not source.exists():
+        raise RpcError(f"原文件已不存在，无法重命名：{source.name}", -32602)
+    if not source.is_file():
+        raise RpcError(f"不是普通文件，无法重命名：{source.name}", -32602)
+
+    name = raw_name.strip()
+    if len(name) > MAX_NAME_CHARS:
+        raise RpcError(f"文件名过长（最多 {MAX_NAME_CHARS} 个字符）", -32602)
+    if name in (".", "..") or name.endswith((".", " ")):
+        raise RpcError("文件名不能以点或空格结尾", -32602)
+    if _INVALID_NAME_RE.search(name):
+        raise RpcError('文件名不能包含 < > : " / \\ | ? * 等字符', -32602)
+
+    wanted_ext = source.suffix.lower()
+    new_ext = pathlib.PurePosixPath(name).suffix.lower()
+    if not new_ext:
+        name = f"{name}{source.suffix}"
+        new_ext = wanted_ext
+    if new_ext not in DOC_EXTENSIONS:
+        raise RpcError(f"只能使用 .lrc / .srt 扩展名（当前文件是 {source.suffix}）", -32602)
+    if new_ext != wanted_ext:
+        raise RpcError(f"重命名需要保持扩展名一致（当前文件是 {source.suffix}）", -32602)
+
+    target = source.with_name(name)
+    if target.name != source.name:
+        same_file = os.path.normcase(os.path.abspath(str(source))) == os.path.normcase(
+            os.path.abspath(str(target))
+        )
+        if not same_file and target.exists():
+            raise RpcError(f"目标文件已存在：{name}", -32602)
+        try:
+            os.rename(source, target)
+        except OSError as exc:
+            raise RpcError(f"重命名失败：{exc.strerror or exc}", -32602) from exc
+        server.log.info(f"重命名 {source.name} → {target.name}")
+
+    try:
+        stat = target.stat()
+    except OSError as exc:
+        raise RpcError(f"重命名后读不到文件信息：{exc}", -32602) from exc
+    return {
+        "ok": True,
+        "unchanged": target.name == source.name,
+        "path": str(target),
+        "name": target.name,
+        "stem": target.stem,
+        "dir": str(target.parent),
+        "ext": target.suffix.lower(),
+        "sizeBytes": stat.st_size,
+        "sizeText": file_io.human_size(stat.st_size),
+        "mtimeMs": int(stat.st_mtime_ns // 1_000_000),
+    }
 
 
 @server.method("subtitle.sourceState")

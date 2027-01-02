@@ -138,6 +138,35 @@
   padding: 4px 12px;
 }
 
+/* 文件重命名：就地输入框（替换文件名显示） */
+.rename-box {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.rename-input {
+  flex: 1;
+  min-width: 80px;
+  max-width: 260px;
+  padding: 3px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.rename-box .rename-btn {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
 .btn-ghost.danger:hover:not(:disabled) {
   border-color: var(--err);
   color: var(--err);
@@ -476,12 +505,13 @@
 }
 
 .player-dock .player {
-  flex: 1 1 320px;
+  flex: 2 1 300px;
   min-width: 0;
 }
 
 .now-line {
-  flex: 0 1 42%;
+  flex: 1 1 180px;
+  max-width: 42%;
   min-width: 0;
   display: flex;
   gap: 10px;
@@ -517,9 +547,71 @@
   color: var(--text);
 }
 
+.dock-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.player-dock .btn-ghost.dock-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 自动翻页开关（不持久化，默认开启）：胶囊形态，圆点表示当前是否开启 */
+.dock-toggle {
+  flex: none;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.dock-toggle:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.dock-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.dock-toggle .switch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.dock-toggle[aria-checked="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dock-toggle[aria-checked="true"] .switch-dot {
+  background: var(--accent);
+}
+
 @media (max-width: 720px) {
   .now-line {
     flex-basis: 100%;
+    max-width: none;
     padding-left: 0;
     border-left: 0;
   }

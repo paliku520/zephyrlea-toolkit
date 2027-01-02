@@ -35,6 +35,18 @@
           <div class="doc-meta">
             <span class="badge" id="format-badge">LRC</span>
             <span class="doc-name" id="doc-name"></span>
+            <span class="rename-box" id="rename-box" hidden>
+              <input
+                class="rename-input"
+                id="rename-input"
+                type="text"
+                spellcheck="false"
+                autocomplete="off"
+                aria-label="新文件名"
+              />
+              <button class="btn-ghost rename-btn" id="rename-confirm" type="button">确定</button>
+              <button class="btn-ghost rename-btn" id="rename-cancel" type="button">取消</button>
+            </span>
             <span class="doc-size" id="doc-size"></span>
             <span class="dirty-dot" id="dirty-dot" hidden>未保存</span>
             <span class="dirty-dot stale-chip" id="stale-chip" hidden>原文件已变化</span>
@@ -49,6 +61,14 @@
               保存
             </button>
             <button class="btn-ghost" id="save-as" type="button">另存为</button>
+            <button
+              class="btn-ghost"
+              id="rename-file"
+              type="button"
+              data-tip="重命名磁盘上的当前文件（同目录改名，内容不变）&#10;未保存的新文档请用「另存为」命名"
+            >
+              重命名
+            </button>
             <button class="btn-ghost" id="copy-all" type="button" data-tip="按当前格式生成文本并复制到剪贴板">
               复制全文
             </button>
@@ -140,7 +160,7 @@
       hidden
     >
       <div class="player">
-        <button class="player-btn" id="play" type="button" aria-label="播放" title="播放 / 暂停">
+        <button class="player-btn" id="play" type="button" aria-label="播放" title="播放 / 暂停（空格）">
           <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
           <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5h3.2v13H8ZM12.8 5.5H16v13h-3.2Z" /></svg>
         </button>
@@ -162,6 +182,27 @@
       <div class="now-line" id="now-line">
         <span class="now-index" id="now-index">—</span>
         <span class="now-text" id="now-text">未载入音频</span>
+      </div>
+      <div class="dock-actions">
+        <button
+          class="btn-ghost dock-btn"
+          id="add-at-time-dock"
+          type="button"
+          data-tip="在当前播放位置插入一条新条目&#10;LRC 只填开始时间；SRT 结束时间默认 +3 秒"
+        >
+          ＋ 当前时间新增
+        </button>
+        <button
+          class="dock-toggle"
+          id="auto-follow"
+          type="button"
+          role="switch"
+          aria-checked="true"
+          data-tip="自动翻页：播放时自动滚动到正在播放的条目&#10;关闭后仍高亮当前条目，但不会自动滚动&#10;开关不保存，重新打开页面恢复默认开启"
+        >
+          <span class="switch-dot" aria-hidden="true"></span>
+          自动翻页
+        </button>
       </div>
     </div>
 

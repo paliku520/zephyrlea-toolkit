@@ -32,6 +32,11 @@ const els = {
   staleChip: document.getElementById('stale-chip'),
   save: document.getElementById('save'),
   saveAs: document.getElementById('save-as'),
+  renameFile: document.getElementById('rename-file'),
+  renameBox: document.getElementById('rename-box'),
+  renameInput: document.getElementById('rename-input'),
+  renameConfirm: document.getElementById('rename-confirm'),
+  renameCancel: document.getElementById('rename-cancel'),
   copyAll: document.getElementById('copy-all'),
   discard: document.getElementById('discard'),
   formatSelect: document.getElementById('format-select'),
@@ -55,6 +60,8 @@ const els = {
   audioName: document.getElementById('audio-name'),
   audioCurrent: document.getElementById('audio-current'),
   addAtTime: document.getElementById('add-at-time'),
+  addAtTimeDock: document.getElementById('add-at-time-dock'),
+  autoFollowToggle: document.getElementById('auto-follow'),
   changeAudio: document.getElementById('change-audio'),
   playerHint: document.getElementById('player-hint'),
   audio: document.getElementById('audio'),
@@ -654,8 +661,16 @@ function renderDocBar() {
     els.cuesStamp.textContent = '尚未打开文件';
     els.clearCues.disabled = true;
     els.staleChip.hidden = true;
+    if (!els.renameBox.hidden) closeRenameBox();
+    els.renameFile.disabled = true;
+    els.renameFile.dataset.tip = '仅已保存到磁盘的文件支持重命名\n新建文档请在保存时命名';
     return;
   }
+  els.renameFile.disabled = !state.path;
+  els.renameFile.dataset.tip = state.path
+    ? '重命名磁盘上的当前文件（同目录改名，内容不变）'
+    : '仅已保存到磁盘的文件支持重命名\n新建文档请在保存时命名';
+  if (!state.path && !els.renameBox.hidden) closeRenameBox();
   const fmt = state.doc.format;
   els.formatBadge.textContent = fmt.toUpperCase();
   els.formatBadge.dataset.format = fmt;
@@ -1293,6 +1308,68 @@ async function onFormatChange(target) {
   });
 }
 
+/* ---------------- 重命名已保存文件 ---------------- */
+
+let renameBusy = false;
+
+function openRenameBox() {
+  if (!state.doc || !state.path || state.busyDialog) return;
+  els.docName.hidden = true;
+  els.renameBox.hidden = false;
+  els.renameInput.value = state.name;
+  els.renameInput.focus();
+  const dot = state.name.lastIndexOf('.');
+  els.renameInput.setSelectionRange(0, dot > 0 ? dot : state.name.length);
+}
+
+function closeRenameBox() {
+  els.renameBox.hidden = true;
+  els.docName.hidden = false;
+}
+
+/** 提交就地重命名：只改磁盘上的文件名（同目录），当前路径 / 名称 / 草稿同步更新。 */
+function submitRename() {
+  if (renameBusy || els.renameBox.hidden) return Promise.resolve();
+  if (!state.doc || !state.path) {
+    closeRenameBox();
+    return Promise.resolve();
+  }
+  const oldName = state.name;
+  const newName = els.renameInput.value.trim();
+  if (!newName) {
+    toast('warning', '文件名不能为空', '请输入新的文件名，例如 歌曲名.lrc。');
+    els.renameInput.focus();
+    return Promise.resolve();
+  }
+  if (newName === oldName) {
+    closeRenameBox();
+    return Promise.resolve();
+  }
+  renameBusy = true;
+  return enqueue(async () => {
+    try {
+      const res = await call('subtitle.renameFile', { path: state.path, newName });
+      state.path = res.path;
+      state.name = res.name;
+      state.stem = res.stem || state.name.replace(/\.[^.]+$/, '');
+      state.suggestedName = `${state.stem}.${state.doc.format}`;
+      if (res.sizeText) state.sizeText = res.sizeText;
+      if (state.saved) {
+        state.saved.path = res.path;
+        state.saved.name = res.name;
+        state.saved.stem = state.stem;
+      }
+      closeRenameBox();
+      renderDocBar();
+      if (state.dirty) scheduleDraftWrite();
+      setStamp(`已重命名为 ${res.name}`, 'ok');
+      toast('success', '已重命名', `${oldName} → ${res.name}`);
+    } finally {
+      renameBusy = false;
+    }
+  });
+}
+
 function saveDoc(saveAs) {
   if (!state.doc || state.busyDialog) return Promise.resolve();
   return enqueue(async () => {
@@ -1420,6 +1497,8 @@ let followAnimating = false;
 let activeKey = '';
 let activeIndexes = [];
 let followHoldUntil = 0;
+let autoFollow = true; // 自动翻页开关：每次进入页面默认开启，不持久化
+let spaceWarned = false;
 
 function formatClock(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -1592,10 +1671,23 @@ function isRowInView(row) {
 }
 
 function followActiveRow(index) {
+  if (!autoFollow) return;
   if (!canAutoFollow()) return;
   const row = els.cueList.querySelector(`.cue[data-index="${index}"]`);
   if (!row || isRowInView(row)) return;
   scrollRowToCenter(row);
+}
+
+/** 切换自动翻页：关闭时立即停掉进行中的跟播滚动；重新开启时立刻定位到当前条目。 */
+function setAutoFollow(enabled, { followNow = true } = {}) {
+  autoFollow = Boolean(enabled);
+  els.autoFollowToggle.setAttribute('aria-checked', String(autoFollow));
+  if (!autoFollow) {
+    cancelFollowScroll();
+    return;
+  }
+  followHoldUntil = 0;
+  if (followNow && activeIndexes.length) followActiveRow(activeIndexes[0]);
 }
 
 /** 根据当前播放时间刷新当前条目高亮、常驻播放条的当前歌词，并在需要时自动滚动到当前条目。 */
@@ -1674,6 +1766,7 @@ function loadAudioInfo(info, auto = false) {
   if (!info || !info.url) return;
   state.audio = { path: info.path || '', name: info.name || info.path || '音频', url: info.url };
   previewWarned = false;
+  spaceWarned = false;
   stopProgressLoop();
   els.audio.pause();
   els.audio.src = info.url;
@@ -1787,6 +1880,20 @@ document.querySelectorAll('[data-action="new-srt"]').forEach((button) => {
 
 els.save.addEventListener('click', () => saveDoc(false));
 els.saveAs.addEventListener('click', () => saveDoc(true));
+els.renameFile.addEventListener('click', openRenameBox);
+els.renameCancel.addEventListener('click', closeRenameBox);
+els.renameConfirm.addEventListener('click', () => {
+  submitRename();
+});
+els.renameInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    submitRename();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    closeRenameBox();
+  }
+});
 els.copyAll.addEventListener('click', copyAll);
 els.discard.addEventListener('click', () => {
   discardChanges().catch(handleError);
@@ -1801,6 +1908,8 @@ els.pickAudio.addEventListener('click', pickAudio);
 els.changeAudio.addEventListener('click', pickAudio);
 els.play.addEventListener('click', togglePlay);
 els.addAtTime.addEventListener('click', addCueAtCurrentTime);
+els.addAtTimeDock.addEventListener('click', addCueAtCurrentTime);
+els.autoFollowToggle.addEventListener('click', () => setAutoFollow(!autoFollow));
 
 /* ---------------- 元数据标签事件 ---------------- */
 
@@ -2076,6 +2185,30 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (state.doc) saveDoc(false);
 });
+
+// 空格键：输入框之外强制切换播放 / 暂停（捕获阶段拦下，避免触发当前聚焦按钮的点击）
+document.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.code !== 'Space' && event.key !== ' ') return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    if (!state.audio) {
+      if (!spaceWarned) {
+        spaceWarned = true;
+        toast('warning', '还没有载入音频', '先在「音频预览」中选择或拖入一个音频文件，空格键才能控制播放与暂停。');
+      }
+      return;
+    }
+    togglePlay();
+  },
+  true
+);
 
 window.ToolBridge.ready.then((tool) => {
   if (tool && tool.name) document.title = tool.name;
