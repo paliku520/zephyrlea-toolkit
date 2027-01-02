@@ -43,6 +43,10 @@ const els = {
   audioDrop: document.getElementById('audio-drop'),
   pickAudio: document.getElementById('pick-audio'),
   playerWrap: document.getElementById('player-wrap'),
+  playerDock: document.getElementById('player-dock'),
+  nowLine: document.getElementById('now-line'),
+  nowIndex: document.getElementById('now-index'),
+  nowText: document.getElementById('now-text'),
   play: document.getElementById('play'),
   track: document.getElementById('track'),
   trackFill: document.getElementById('track-fill'),
@@ -498,6 +502,8 @@ function resetToNoDocument() {
   renderMeta();
   renderIssues();
   updateCueAudioState();
+  activeKey = '';
+  syncActiveCue({ follow: false });
   setDirty(false);
 }
 
@@ -910,6 +916,9 @@ function renderCues() {
   }
   els.emptyCues.hidden = cues.length > 0;
   updateCueAudioState();
+  // 条目行是新建的：强制按当前播放时间重刷高亮与常驻播放条（不触发自动滚动）
+  activeKey = '';
+  syncActiveCue({ follow: false });
 }
 
 function patchCues() {
@@ -1084,6 +1093,7 @@ function playFromCue(index) {
     return;
   }
   els.audio.currentTime = Math.max(0, cue.startMs / 1000);
+  refreshProgress();
   els.audio.play().catch((error) => {
     const reason =
       error && error.name === 'NotSupportedError'
@@ -1402,6 +1412,15 @@ function copyAll() {
 
 let previewWarned = false;
 
+/* 预览跟播：高亮当前播放条目、常驻播放条显示当前歌词；用户手动滚动后 3 秒内不抢滚动 */
+const FOLLOW_HOLD_MS = 3000;
+let progressRaf = 0;
+let followAnimRaf = 0;
+let followAnimating = false;
+let activeKey = '';
+let activeIndexes = [];
+let followHoldUntil = 0;
+
 function formatClock(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
   const total = Math.floor(seconds);
@@ -1425,6 +1444,174 @@ function formatPrecise(seconds) {
   return `${m}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
 
+function setText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+/** 严格晚于 fromMs 的最近一个开始时间（用于没有明确结束时间的条目推算有效区间）。 */
+function nextStartAfter(cues, fromMs) {
+  let next = null;
+  for (const cue of cues) {
+    if (typeof cue.startMs !== 'number' || cue.startMs <= fromMs) continue;
+    if (next === null || cue.startMs < next) next = cue.startMs;
+  }
+  return next;
+}
+
+/**
+ * 当前播放位置 ms 命中的条目序号：
+ * - SRT：startMs ≤ ms < endMs（缺少 endMs 时算到下一条开始）；
+ * - LRC：取不晚于 ms 的最近开始时间，同时间戳的多条（如原文 + 翻译）一起高亮。
+ */
+function findActiveCues(ms) {
+  const cues = state.doc ? state.doc.cues : [];
+  if (!cues.length || !Number.isFinite(ms)) return [];
+  const active = [];
+  if (state.doc.format === 'srt') {
+    for (let i = 0; i < cues.length; i += 1) {
+      const cue = cues[i];
+      if (typeof cue.startMs !== 'number' || ms < cue.startMs) continue;
+      if (typeof cue.endMs === 'number') {
+        if (ms < cue.endMs) active.push(i);
+      } else {
+        const next = nextStartAfter(cues, cue.startMs);
+        if (next === null || ms < next) active.push(i);
+      }
+    }
+    return active;
+  }
+  let latest = null;
+  for (const cue of cues) {
+    if (typeof cue.startMs !== 'number' || cue.startMs > ms) continue;
+    if (latest === null || cue.startMs > latest) latest = cue.startMs;
+  }
+  if (latest === null) return [];
+  cues.forEach((cue, index) => {
+    if (cue.startMs === latest) active.push(index);
+  });
+  return active;
+}
+
+function cueLineText(cue) {
+  const text = (cue && cue.text) || '';
+  for (const line of text.split('\n')) {
+    if (line.trim()) return line.trim();
+  }
+  return '';
+}
+
+function paintActiveRows(indexes) {
+  els.cueList.querySelectorAll('.cue.is-current').forEach((row) => row.classList.remove('is-current'));
+  for (const index of indexes) {
+    const row = els.cueList.querySelector(`.cue[data-index="${index}"]`);
+    if (row) row.classList.add('is-current');
+  }
+}
+
+function paintNowLine(indexes) {
+  const cues = state.doc ? state.doc.cues : [];
+  const first = indexes.length ? cues[indexes[0]] : null;
+  if (!first) {
+    els.nowLine.classList.remove('has-cue');
+    setText(els.nowIndex, '—');
+    setText(els.nowText, state.audio ? '当前时间没有对应歌词' : '未载入音频');
+    return;
+  }
+  const extra = indexes.length > 1 ? ` +${indexes.length - 1}` : '';
+  els.nowLine.classList.add('has-cue');
+  setText(els.nowIndex, `第 ${String(indexes[0] + 1).padStart(2, '0')} 条${extra}`);
+  setText(els.nowText, cueLineText(first) || '（空行）');
+}
+
+/** 用户主动滚动（滚轮 / 触摸 / 翻页键）后暂停自动跟播一小段时间，避免和用户抢滚动。 */
+function markManualScroll() {
+  followHoldUntil = performance.now() + FOLLOW_HOLD_MS;
+  cancelFollowScroll();
+}
+
+function cancelFollowScroll() {
+  if (followAnimRaf) {
+    cancelAnimationFrame(followAnimRaf);
+    followAnimRaf = 0;
+  }
+  followAnimating = false;
+}
+
+/** 用 rAF 把条目平滑滚到播放条下方的可视区中央（可被手动滚动随时打断）。 */
+function scrollRowToCenter(row) {
+  cancelFollowScroll();
+  const start = window.scrollY;
+  const rect = row.getBoundingClientRect();
+  const dockBottom = Math.max(0, els.playerDock.getBoundingClientRect().bottom);
+  const viewCenter = (dockBottom + window.innerHeight) / 2;
+  const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const target = Math.min(max, Math.max(0, start + rect.top + rect.height / 2 - viewCenter));
+  const delta = target - start;
+  if (Math.abs(delta) < 2) return;
+  followAnimating = true;
+  const duration = Math.min(420, Math.max(180, Math.abs(delta) * 0.45));
+  const began = performance.now();
+  const step = (now) => {
+    followAnimRaf = 0;
+    const t = Math.min(1, (now - began) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    window.scrollTo(0, start + delta * eased);
+    if (t < 1) {
+      followAnimRaf = requestAnimationFrame(step);
+    } else {
+      // 最后一帧的 scroll 事件会在下一帧之前派发，等这一拍过去再恢复「手动滚动」判定
+      followAnimRaf = requestAnimationFrame(() => {
+        followAnimRaf = 0;
+        followAnimating = false;
+      });
+    }
+  };
+  followAnimRaf = requestAnimationFrame(step);
+}
+
+function canAutoFollow() {
+  if (performance.now() < followHoldUntil) return false;
+  if (state.dragging) return false;
+  const focused = document.activeElement;
+  if (
+    focused &&
+    els.cueList.contains(focused) &&
+    (focused.tagName === 'TEXTAREA' || focused.tagName === 'INPUT')
+  ) {
+    return false; // 正在编辑某一条时不要把列表滚走
+  }
+  return true;
+}
+
+function isRowInView(row) {
+  const rect = row.getBoundingClientRect();
+  const dockRect = els.playerDock.getBoundingClientRect();
+  const top = (dockRect.height ? dockRect.bottom : 0) + 12;
+  const bottom = window.innerHeight - 24;
+  return rect.top >= top && rect.bottom <= bottom;
+}
+
+function followActiveRow(index) {
+  if (!canAutoFollow()) return;
+  const row = els.cueList.querySelector(`.cue[data-index="${index}"]`);
+  if (!row || isRowInView(row)) return;
+  scrollRowToCenter(row);
+}
+
+/** 根据当前播放时间刷新当前条目高亮、常驻播放条的当前歌词，并在需要时自动滚动到当前条目。 */
+function syncActiveCue({ follow = true } = {}) {
+  const ms = Math.round((els.audio.currentTime || 0) * 1000);
+  const indexes = state.doc && state.audio && !els.audio.ended ? findActiveCues(ms) : [];
+  const key = indexes.join(',');
+  activeIndexes = indexes;
+  if (key !== activeKey) {
+    activeKey = key;
+    paintActiveRows(indexes);
+    if (follow && indexes.length && !els.audio.paused) followActiveRow(indexes[0]);
+  }
+  paintNowLine(indexes);
+}
+
 function setPlayerHint(text, tone) {
   els.playerHint.textContent = text || '';
   els.playerHint.classList.toggle('error', tone === 'error');
@@ -1444,11 +1631,11 @@ function paintProgress(ratio) {
 }
 
 function paintTime(current, duration) {
-  els.time.textContent = `${formatClock(current)} / ${formatClock(duration)}`;
+  setText(els.time, `${formatClock(current)} / ${formatClock(duration)}`);
 }
 
 function paintAudioCurrent(seconds) {
-  els.audioCurrent.textContent = `当前 ${formatPrecise(seconds)}`;
+  setText(els.audioCurrent, `当前 ${formatPrecise(seconds)}`);
 }
 
 function refreshProgress() {
@@ -1458,16 +1645,36 @@ function refreshProgress() {
   paintProgress(ratio);
   paintTime(current, Number.isFinite(duration) ? duration : 0);
   paintAudioCurrent(current);
+  syncActiveCue();
+}
+
+function startProgressLoop() {
+  if (progressRaf) return;
+  const step = () => {
+    progressRaf = 0;
+    if (!state.audio || els.audio.paused || els.audio.ended) return;
+    refreshProgress();
+    progressRaf = requestAnimationFrame(step);
+  };
+  progressRaf = requestAnimationFrame(step);
+}
+
+function stopProgressLoop() {
+  if (!progressRaf) return;
+  cancelAnimationFrame(progressRaf);
+  progressRaf = 0;
 }
 
 function updateCueAudioState() {
   els.cueList.dataset.audio = state.audio ? '1' : '0';
+  els.playerDock.hidden = !state.audio;
 }
 
 function loadAudioInfo(info, auto = false) {
   if (!info || !info.url) return;
   state.audio = { path: info.path || '', name: info.name || info.path || '音频', url: info.url };
   previewWarned = false;
+  stopProgressLoop();
   els.audio.pause();
   els.audio.src = info.url;
   els.audio.load();
@@ -1483,6 +1690,8 @@ function loadAudioInfo(info, auto = false) {
   paintAudioCurrent(0);
   els.audioStamp.textContent = auto ? '已自动匹配同名音频' : info.sizeText || '';
   updateCueAudioState();
+  activeKey = '';
+  syncActiveCue({ follow: false });
   if (auto) toast('info', '已载入同名音频', state.audio.name);
 }
 
@@ -1561,6 +1770,7 @@ function seekFromPointer(clientX) {
     paintTime(els.audio.currentTime, duration);
     paintAudioCurrent(els.audio.currentTime);
   }
+  syncActiveCue({ follow: false });
 }
 
 /* ---------------- 事件绑定 ---------------- */
@@ -1681,6 +1891,7 @@ els.cueList.addEventListener('input', (event) => {
     cue.text = target.value;
     autoGrow(target);
     setDirty(true);
+    syncActiveCue({ follow: false });
   }
 });
 
@@ -1725,14 +1936,20 @@ els.audio.addEventListener('timeupdate', () => {
 els.audio.addEventListener('play', () => {
   els.play.classList.add('playing');
   els.play.setAttribute('aria-label', '暂停');
+  startProgressLoop();
+  refreshProgress();
+  // 暂停时拖动 / 定位到别的条目后再播放：从当前位置开始跟播
+  if (activeIndexes.length) followActiveRow(activeIndexes[0]);
 });
 
 els.audio.addEventListener('pause', () => {
+  stopProgressLoop();
   els.play.classList.remove('playing');
   els.play.setAttribute('aria-label', '播放');
 });
 
 els.audio.addEventListener('ended', () => {
+  stopProgressLoop();
   els.play.classList.remove('playing');
   els.play.setAttribute('aria-label', '播放');
   refreshProgress();
@@ -1740,6 +1957,7 @@ els.audio.addEventListener('ended', () => {
 
 els.audio.addEventListener('error', () => {
   if (!els.audio.getAttribute('src')) return;
+  stopProgressLoop();
   els.play.classList.remove('playing');
   els.play.setAttribute('aria-label', '播放');
   const hint = '这个格式无法在页内预览（解码失败），但仍可以继续编辑。';
@@ -1797,10 +2015,29 @@ els.audio.addEventListener('durationchange', () => {
   refreshProgress();
 });
 
+/* 手动滚动意图：滚轮 / 触摸滑动 / 翻页键 / 拖动滚动条（自身跟播滚动除外）都会让自动跟播暂时让位 */
+for (const type of ['wheel', 'touchmove']) {
+  window.addEventListener(type, markManualScroll, { passive: true });
+}
+window.addEventListener(
+  'scroll',
+  () => {
+    if (!followAnimating) markManualScroll();
+  },
+  { passive: true }
+);
+window.addEventListener('keydown', (event) => {
+  if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest('input, textarea, [contenteditable="true"]')) return;
+  markManualScroll();
+});
+
 // 外壳保活 iframe：切走时暂停预览并补写草稿；切回后保留进度、不自动续播
 window.ToolBridge.onVisibility((visible) => {
   if (!visible) {
     els.audio.pause();
+    stopProgressLoop();
     flushDraft();
   }
 });

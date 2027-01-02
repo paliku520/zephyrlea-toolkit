@@ -111,26 +111,6 @@
       </div>
 
       <div id="player-wrap" hidden>
-        <div class="player">
-          <button class="player-btn" id="play" type="button" aria-label="播放" title="播放 / 暂停">
-            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
-            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5h3.2v13H8ZM12.8 5.5H16v13h-3.2Z" /></svg>
-          </button>
-          <div
-            class="player-track"
-            id="track"
-            role="slider"
-            tabindex="0"
-            aria-label="播放进度"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-valuenow="0"
-          >
-            <div class="player-rail"><i id="track-fill"></i></div>
-            <b class="player-knob" id="track-knob"></b>
-          </div>
-          <span class="player-time" id="time">0:00 / 0:00</span>
-        </div>
         <div class="audio-bar">
           <span class="audio-name" id="audio-name"></span>
           <span class="audio-current" id="audio-current">当前 0:00.00</span>
@@ -149,6 +129,40 @@
         <p class="meta player-hint" id="player-hint"></p>
       </div>
       <audio id="audio" preload="metadata"></audio>
+    </div>
+
+    <!-- ---------------- 常驻预览播放条（吸顶，滚动列表时常驻） ---------------- -->
+    <div
+      class="player-dock"
+      id="player-dock"
+      role="region"
+      aria-label="预览播放条"
+      hidden
+    >
+      <div class="player">
+        <button class="player-btn" id="play" type="button" aria-label="播放" title="播放 / 暂停">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" /></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5h3.2v13H8ZM12.8 5.5H16v13h-3.2Z" /></svg>
+        </button>
+        <div
+          class="player-track"
+          id="track"
+          role="slider"
+          tabindex="0"
+          aria-label="播放进度"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <div class="player-rail"><i id="track-fill"></i></div>
+          <b class="player-knob" id="track-knob"></b>
+        </div>
+        <span class="player-time" id="time">0:00 / 0:00</span>
+      </div>
+      <div class="now-line" id="now-line">
+        <span class="now-index" id="now-index">—</span>
+        <span class="now-text" id="now-text">未载入音频</span>
+      </div>
     </div>
 
     <!-- ---------------- 条目列表 ---------------- -->

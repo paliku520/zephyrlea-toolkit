@@ -454,7 +454,75 @@
   flex-wrap: wrap;
   gap: 8px 12px;
   align-items: center;
-  margin-top: 10px;
+}
+
+/* ---------------- 常驻预览播放条（吸顶） ---------------- */
+
+/* 位于音频卡片与条目卡片之间：页面向下滚动浏览 / 编辑条目时吸附在视口顶部 */
+.player-dock {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  margin: 0 -28px 20px;
+  padding: 10px 28px;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-elev);
+  animation: rise-in var(--dur) var(--ease-out) backwards;
+}
+
+.player-dock .player {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.now-line {
+  flex: 0 1 42%;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-left: 20px;
+  border-left: 1px solid var(--border-soft);
+}
+
+.now-index {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.now-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.now-line.has-cue .now-index {
+  color: var(--accent);
+}
+
+.now-line.has-cue .now-text {
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .now-line {
+    flex-basis: 100%;
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 .audio-name {
@@ -606,7 +674,10 @@
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--bg-elev-2);
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  scroll-margin-top: 76px;
+  scroll-margin-bottom: 16px;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
 }
 
 .cue:hover {
@@ -615,6 +686,17 @@
 
 .cue:focus-within {
   border-color: var(--border-strong);
+}
+
+/* 正在播放的条目（预览跟播高亮；有错误 / 警告时左侧色条仍由 box-shadow 表达） */
+.cue.is-current {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.cue.is-current .cue-no {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .cue.has-error {
